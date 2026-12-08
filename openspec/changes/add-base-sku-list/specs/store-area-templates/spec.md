@@ -10,7 +10,7 @@ The system SHALL offer an admin or manager a list of department names derived fr
 
 #### Scenario: A free store is offered only departments in its allowance
 
-- **GIVEN** a Free-tier organization and a department that appears only in entries ranked above 500
+- **GIVEN** a Free-tier organization and a department that appears only in Starter and Professional rows
 - **WHEN** the store opens the department templates
 - **THEN** that department is not offered
 

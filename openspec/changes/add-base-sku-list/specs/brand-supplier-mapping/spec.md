@@ -4,16 +4,19 @@
 
 The system SHALL maintain a provider-curated master catalogue, keyed by barcode, that records each
 product's description, per-wholesaler SKUs (API, Sigma, CH2), brand, manufacturer, department,
-category, reference prices, an optional list cost price, and an optional base-list rank. The
+category, reference prices, alternate barcodes, and an optional base-list tier. The
 catalogue SHALL be global read-only reference data that tenants read but never
 write. When a store's product import is enriched, the system SHALL match uploaded items by barcode
-first and fall back to matching the uploaded SKU against any wholesaler SKU. Retired catalogue
+first (the primary barcode, then any alternate barcode) and fall back to matching the uploaded SKU
+against any wholesaler SKU. Retired catalogue
 entries SHALL be excluded from all import matching — neither their barcode nor their wholesaler SKUs
 SHALL match an uploaded item — while remaining preserved for audit. A matched item SHALL be tagged
 with the catalogue's brand and a suggested supplier; an unmatched item SHALL surface in a
-"needs brand" state. The owner's sheet SHALL name the two levels "Department" and "Category"; the
-catalogue SHALL keep storing them in its existing category and sub-category fields so that existing
-matching is unaffected. A sheet that lacks a "Department" header SHALL be read in the legacy layout, where "Category" and "Sub-Category" keep their old meaning.
+"needs brand" state. The owner's base-list workbook SHALL name the two levels "Department
+Description" and "Category Description"; the catalogue SHALL keep storing them in its existing
+category and sub-category fields so that existing matching is unaffected. A sheet that lacks a
+"Department Description" header SHALL be read in the legacy layout, where "Category" and
+"Sub-Category" keep their old meaning.
 
 #### Scenario: A barcode match tags brand and suggested supplier
 
@@ -47,15 +50,21 @@ matching is unaffected. A sheet that lacks a "Department" header SHALL be read i
 - **WHEN** the product is enriched
 - **THEN** the product appears in the "needs brand" state with no brand assigned
 
-#### Scenario: A sheet with a Department header maps onto the existing fields
+#### Scenario: An alternate barcode matches
 
-- **GIVEN** a sheet with "Department" and "Category" headers
+- **GIVEN** an active catalogue entry whose alternate barcodes include 9300000000002
+- **WHEN** an uploaded product with barcode 9300000000002 is enriched
+- **THEN** the product is matched to that entry
+
+#### Scenario: A base-list workbook maps onto the existing fields
+
+- **GIVEN** a workbook with "Department Description" and "Category Description" headers
 - **WHEN** the owner publishes it
-- **THEN** each entry's Department is stored as its category and its Category as its sub-category
+- **THEN** each entry's department is stored as its category and its category as its sub-category
 - **AND** barcode and wholesaler-SKU matching behave as before
 
 #### Scenario: A legacy sheet still publishes
 
-- **GIVEN** a sheet with "Category" and "Sub-Category" headers and no "Department" header
+- **GIVEN** a sheet with "Category" and "Sub-Category" headers and no "Department Description" header
 - **WHEN** the owner publishes it
-- **THEN** it is read in the legacy layout and no cost price or rank is required
+- **THEN** it is read in the legacy layout and no tier flags or aliases are required

@@ -5,133 +5,197 @@
 See `proposal.md` for motivation. Current state that shapes the approach:
 
 - `master_catalogue_entries` (migration `0006`, `retired_at` from `0009`) is global, keyed by unique `barcode`. It has `api_sku`, `sigma_sku`, `ch2_sku`, `category`, `sub_category`, `rrp` and `metro_price`. `src/operations/master-catalogue-seed.ts` upserts it from a workbook (`npm run seed:master-catalogue`). It reads headers by exact name: `API PDE`, `Sigma PDE`, `CH2 PDE`, `Category`, `Sub-Category`, `RRP $`, `Metro $`. It retires rows the sheet drops, refuses runs over a retire or blank threshold, supports `dryRun`, and logs a `catalogue_seed_runs` row.
-- `products` has `organization_id`, `barcode`, `sku` (NOT NULL), `name` and `cost_price`. It has unique indexes on `(organization_id, sku)` and `(organization_id, barcode)`. It also has a nullable `retail_price` (migration `0003`, used by the markdown matrix); this change reuses it and neither adds nor drops it.
+- `products` has `organization_id`, `barcode`, `sku` (NOT NULL), `name` and `cost_price` (NOT NULL). It has unique indexes on `(organization_id, sku)` and `(organization_id, barcode)`. It also has a nullable `retail_price` (migration `0003`, used by the markdown matrix); this change reuses it and neither adds nor drops it.
 - SKU caps are enforced by counting live rows (`workers/src/utils/usage-limits.ts`, `LAUNCH_TIER_LIMITS`: 500 / 5,000 / 50,000 / 250,000). A usage counter was tried and abandoned because it failed open. This design follows the counting rule.
 - `store_areas` is a two-level hierarchy: `parent_id` NULL is a department, set is a bay. Inventory references the bay. The unique index on `(organization_id, name, sub_department)` does not stop duplicates when `sub_department` is NULL (known gap), so duplicate handling must be explicit.
 - Only `workers/src/index-minimal.ts` is deployed. Uploads are limited to admin and manager. Organization identity comes from the authenticated `users` row.
+
+**The owner's real workbooks** (profiled 2026-12-09, kept in the git-ignored `supplier-doc-examples/` because the repo is public):
+
+- **Files:** `fos_...xlsx` (4,382 rows) and `ethicals_...xlsx` (1,944 rows).
+- **Headers:** `API PDE`, `Sigma PDE`, `CH2 PDE`, `Item Description`, `Department Description`, `Category Description`, `Brand`, `Price`, `Aliases`, and in the fos file `500-list` and `5000-list` (0/1).
+- **What the data looks like:**
+  - `Price` is the RRP; it equals the old sample's `RRP $` on all 497 matched rows. There is no cost.
+  - `Aliases` is a Python-style tuple of strings holding the API code plus barcodes (13-, 14-, 12- and 8-digit codes).
+  - Excel stripped leading zeros from 2,392 API codes.
+  - A Sigma code of `0` means missing.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - Stores prefill a tier-sized catalogue in one request, safely and repeatably.
-- The owner refreshes prices every quarter from one sheet with the existing safety rails.
+- The owner refreshes prices every quarter by editing their own workbooks, with the existing safety rails.
 - No tier change can leave a free store using a 50,000-SKU catalogue, and none deletes data.
 
 **Non-Goals:**
 
 - A Worker upload endpoint or any owner UI. The CLI is the owner's tool.
+- Real supplier cost prices. The list does not carry them, and they vary more by store than RRP does.
 - Price history, per-store price lists, or automatic price pushes.
-- Changing how existing import enrichment matches. The legacy sheet layout keeps working.
 - Linking products to store areas. Products have no area link today, and this change does not add one.
 
 ## Decisions
 
-### 1. Extend the master catalogue; one ranked list, not three CSVs
+### 1. Extend the master catalogue with a tier level, not three lists and not a rank
 
-Add `cost_price` and `base_rank` (nullable; indexed where not null but not unique, see below) to `master_catalogue_entries`. Retail price reuses the existing `rrp`. A tier's allowance is `base_rank <= limit`, computed on the server. This keeps one source of truth and means Free is always a strict subset of Starter and Professional.
+Add `base_tier smallint` (NULL means not in the base list; CHECK in 1 Free, 2 Starter, 3 Professional) to `master_catalogue_entries`. A store's allowance is `base_tier <= tierLevel(org)`, computed on the server. Free is therefore always a subset of Starter, and Starter of Professional.
+
+The tier comes straight from the owner's 0/1 flags:
+- `500-list = 1` gives 1.
+- Otherwise `5000-list = 1` gives 2.
+- Otherwise the row gets 3.
+
+A missing flag column reads as 0, so the ethicals workbook needs a `5000-list` column of 1s (owner task 2.2). Ordering inside a tier is by entry `id`, which is stable across refreshes because upserts keep ids.
 
 *Rejected:*
-- Three tier tables or CSVs would drift (an item on Free but not on Starter).
-- A separate starter table would duplicate barcodes and SKUs and split enrichment from pricing.
+- A numeric rank. The owner thinks in tiers, a rank is 6,000 numbers to keep unique, and a converter would silently cut overflow.
+- Three tier tables or CSVs, which would drift.
 
-### 2. The sheet's new columns are read next to the legacy ones
+### 2. The seeder reads the owner's workbooks as they are
 
-New headers `Department`, `Cost $` and `Base Rank` are optional. `Category` in the new layout means the second level. The two layouts collide on the word "Category", so the seeder picks the layout by whether a `Department` header exists:
+The seeder picks the layout by the presence of a `Department Description` header. Legacy workbooks keep working.
 
-| | `Department` present (new) | `Department` absent (legacy) |
-|---|---|---|
-| `Department` | stored in `category` | not read |
-| `Category` | stored in `sub_category` | stored in `category` |
-| `Sub-Category` | ignored | stored in `sub_category` |
+| Owner header | Stored in |
+|---|---|
+| `Item Description` | `description` |
+| `Department Description` | `category` |
+| `Category Description` | `sub_category` |
+| `Price` | `rrp` |
+| `Brand` | `brand_name` |
+| `API PDE` / `Sigma PDE` / `CH2 PDE` | `api_sku` / `sigma_sku` / `ch2_sku` |
+| `Aliases` | primary `barcode` + `alt_barcodes` (below) |
+| `500-list`, `5000-list` | `base_tier` |
 
-DB columns are not renamed. This avoids the six-artifact migration blast radius and leaves import enrichment untouched. The mismatch (DB `category` means department) is documented in the migration comment and the sheet-format doc.
+DB columns are not renamed, which leaves enrichment untouched. The CLI accepts several workbook paths in one run and reads each workbook's first sheet only. The fos file's stale `Sheet2` (an old sample whose barcodes Excel corrupted to scientific notation) is never read.
 
-New validation: `Base Rank` must be a positive integer, unique across the whole sheet (checked by the seeder before any write, not by a database unique index: the seeder upserts in batches of 1,000, so a rank swap would trip an immediate unique constraint mid-run), `Cost $` must be a non-negative price, and a ranked row needs `Cost $` and `RRP $`. Retiring an entry also clears its `base_rank`, so a retired row never holds a rank another row reuses. Ties, if any slip through, break by `id` in every ordering. Ranked rows are included in the existing blank-value guard, so a refresh that wipes prices is refused.
+**Normalisation:**
+- A numeric API code shorter than 6 digits is zero-padded to 6. This matches the old sample's `017596` style; the 7-digit codes are left alone.
+- A supplier code of `0` or blank is NULL.
+- `Aliases` is parsed as a tuple of strings, never `eval`ed. Every token of 8 or 12 to 14 digits that is not one of the row's supplier codes is a barcode.
+- The primary barcode is the first 13-digit token, else the first 12-, 14- or 8-digit token. The rest go to `alt_barcodes text[]`.
 
-*Rejected:* renaming the columns, which touches every reader, test, manifest and fingerprint for no behaviour change.
+**Validation:**
+- A barcode, primary or alternate, on two rows across all workbooks is an error that refuses the publish. Eight exist today.
+- Tier caps (Free ≤ 500, Free + Starter ≤ 5,000, listed ≤ 50,000) are checked before any write. Today Starter is 5,108, so 108 rows must be trimmed.
+- A row with no barcode (87 today) is skipped. A row with no price (387 today) is stored with `base_tier` NULL. Both are reported with row numbers, as warnings.
+- Retiring an entry clears its `base_tier`. Listed fields join the blank-value guard and the dry-run diff, which also prints per-tier counts.
 
-### 3. Adoption is one set-based SQL statement, not a row loop
+*Rejected:* asking the owner to reshape the workbooks. The seeder is not built yet, so it costs nothing to read the format the owner already maintains.
 
-Adoption and top-up run as a single `INSERT INTO products ... SELECT ... FROM master_catalogue_entries` in the Worker. They filter `retired_at IS NULL`, `base_rank IS NOT NULL`, `base_rank <= tierLimit` and the chosen supplier's SKU `IS NOT NULL`. They exclude rows the organization already holds by barcode or SKU. Rows are ordered by `base_rank`, with `LIMIT` set to the limit minus the live product count, and `ON CONFLICT DO NOTHING` covers both unique indexes. Nothing is streamed through the Worker, so there are no 50,000-row CPU or subrequest problems. The statement is idempotent.
+### 3. Cost is estimated from a store margin at import time
 
-Brands: the same request first inserts the org's missing brands from the selected entries' `brand_name`, with `source = 'REFERENCE'` (the existing catalogue-derived value allowed by the `brands` check constraint from `0006`), then links `products.brand_id`. This mirrors what enrichment does today, and it creates no tenant Supplier (the `brand-supplier-mapping` rule stays).
+The catalogue stores no cost. On adoption the store chooses a target gross margin, a whole percentage from 0 to 90 with a default of 35. Each product gets `cost_price = round(rrp * (1 - margin/100), 2)`. `organizations.base_list_margin_pct` records the margin. Top-up uses the recorded margin, and sync may take a new one (decision 5).
 
-Skipped counts come from a second COUNT: allowed rows lacking the chosen supplier SKU, and allowed rows not imported because the limit was reached.
+A cost is shown as estimated while `cost_price = base_list_cost_price` for a product with a `catalogue_entry_id`. This is derived, so there is no flag column to maintain.
 
-Each imported product records its source: `catalogue_entry_id` (FK, `ON DELETE SET NULL`), plus the imported `base_list_cost_price` and `base_list_retail_price`. Own uploads leave these NULL.
+Rows without a price never reach the allowance, so `cost_price NOT NULL` always holds.
 
-The organization row records `base_list_supplier` (CHECK in `API`, `SIGMA`, `CH2`) and `base_list_adopted_at`. Changing the supplier later is out of scope. Re-running with a different supplier is refused with a clear error.
+*Rejected:*
+- A fixed global percentage (stores differ).
+- A markup option beside margin (two inputs that mean nearly the same thing confuse more than they help; margin is the pharmacy convention).
+- Making `cost_price` nullable (touches markdown and credit-claim maths everywhere).
 
-### 4. Price sync compares against the imported snapshot
+### 4. Adoption is one set-based SQL statement, not a row loop
 
-A product is "untouched" when `cost_price IS NOT DISTINCT FROM base_list_cost_price` and `retail_price IS NOT DISTINCT FROM base_list_retail_price`. Sync is one `UPDATE ... FROM master_catalogue_entries` over untouched, linked, active-entry, unlocked products. It sets both live and snapshot values. Edited products are counted as skipped. A product whose entry is retired is left alone and counted as retired.
+Adoption and top-up run as a single `INSERT INTO products ... SELECT ... FROM master_catalogue_entries` in the Worker.
 
-"New prices available" is the count of untouched or edited linked products whose entry values differ from the snapshot. It is cheap and needs no version column. A cost-edit-only product is skipped as a whole, which is simpler and safer than field-by-field merging.
+- **Filters:** `retired_at IS NULL`, `base_tier IS NOT NULL`, `base_tier <= tierLevel`, and the chosen supplier's SKU `IS NOT NULL`.
+- **Exclusions:** entries whose primary or alternate barcodes, or chosen SKU, the organization already holds.
+- **Order and cap:** `base_tier, id`, with `LIMIT` set to the limit minus the live product count. `ON CONFLICT DO NOTHING` covers both unique indexes.
+- **Product values:** barcode is the primary barcode, SKU is the supplier code, retail is `rrp`, and cost is estimated (decision 3).
+
+Nothing is streamed through the Worker, so there are no 50,000-row CPU or subrequest problems, and the statement is idempotent.
+
+**Brands:** the same request first inserts the org's missing brands from the selected entries' `brand_name`, with `source = 'REFERENCE'` (the catalogue-derived value allowed by the `brands` check constraint from `0006`). It then links `products.brand_id` and creates no tenant Supplier.
+
+**Skipped counts** come from a second COUNT: allowed rows lacking the chosen supplier SKU, and allowed rows not imported because the limit was reached.
+
+**Provenance:** each imported product records `catalogue_entry_id` (FK, `ON DELETE SET NULL`) and the imported `base_list_cost_price` and `base_list_retail_price`. Own uploads leave these NULL.
+
+The organization row records `base_list_supplier` (CHECK in `API`, `SIGMA`, `CH2`), `base_list_margin_pct` and `base_list_adopted_at`. Re-running with a different supplier is refused.
+
+**Enrichment** gains alternate-barcode matching: after the primary-barcode lookup misses, it looks for `$1 = ANY(alt_barcodes)` among active entries, backed by a GIN index.
+
+### 5. Price sync compares against the imported snapshot
+
+A product is "untouched" when `cost_price IS NOT DISTINCT FROM base_list_cost_price` and `retail_price IS NOT DISTINCT FROM base_list_retail_price`.
+
+Sync is one `UPDATE ... FROM master_catalogue_entries` over untouched, linked, active-entry, unlocked products. It sets retail to the new `rrp`, sets cost to the re-estimate at the org's margin, and updates both snapshots. An optional margin in the request first updates `base_list_margin_pct`, so untouched costs follow a margin change too. Edited products are counted as skipped. A product whose entry is retired is left alone and counted as retired.
+
+"New prices available" is the count of linked untouched products whose entry `rrp` differs from `base_list_retail_price`.
 
 *Rejected:*
 - Auto-overwrite (surprising for the store).
-- A `price_edited` flag (needs every write path to maintain it, which is the counter failure again).
+- A `price_edited` flag (every write path must maintain it, which is the counter failure again).
 
-### 5. Freeze: derived lock, reconciled on tier change
+### 6. Freeze: derived lock, reconciled on tier change
 
-`products.locked_over_plan boolean NOT NULL DEFAULT false`. A reconcile function runs in one transaction. It computes `excess = liveProducts - tierLimit`. If `excess <= 0` it clears all locks. Otherwise it locks the `excess` highest-`base_rank` products that have a `catalogue_entry_id` and clears the rest. Own products are never candidates.
+`products.locked_over_plan boolean NOT NULL DEFAULT false`. A reconcile function runs in one transaction. It computes `excess = liveProducts - tierLimit`. If `excess <= 0` it clears all locks. Otherwise it locks the `excess` linked products ordered by entry `base_tier DESC, id DESC` (Professional rows first) and clears the rest. Own products are never candidates.
 
 It is called:
 - from the tier-change path (the Stripe persistence step that already writes new limits),
 - after any adopt, top-up or sync (a no-op when under limit),
 - lazily when the base-list status endpoint is read, as a safety net for missed webhooks.
 
-If own products alone exceed the limit, nothing more can be locked. The org stays "over plan", the growth actions stay blocked, and the UI says so. This matches the existing import rules and never deletes data.
+If own products alone exceed the limit, nothing more can be locked. The org stays over plan, the growth actions stay blocked, and the UI says so.
 
-Locked products are excluded from product search and barcode lookup used by the add-expiry flow, and from the product list. Existing `inventory_items` joins are not filtered, so expiries on locked products stay visible and unchanged (spec: "Existing expiries survive a lock").
+Locked products are excluded from product search, barcode lookup used by the add-expiry flow, and the product list. Existing `inventory_items` joins are not filtered, so expiries on locked products stay visible.
 
 *Rejected:*
-- Filtering by `rank <= limit` at read time. Re-ranking each quarter would silently unlock or lock different products.
-- Blocking the downgrade (needs Stripe coordination and is harsh on the customer).
+- Filtering by tier at read time. An owner moving a row between tiers would silently lock or unlock products.
+- Blocking the downgrade.
 
-### 6. Store-area templates
+### 7. Store-area templates
 
-`GET /api/store-areas/department-templates` returns `SELECT category, count(*) FROM master_catalogue_entries WHERE retired_at IS NULL AND base_rank <= :limit AND category IS NOT NULL GROUP BY category`. `POST` accepts `{ names: string[] }` and inserts departments (`parent_id` NULL) with `INSERT ... SELECT ... WHERE NOT EXISTS`. It compares `lower(trim(name))` among that org's departments, so the known NULL-`sub_department` unique gap is handled explicitly. It trims names, caps their length, rejects blanks, and returns created and skipped lists. Bays are not created. Admin and manager only. The organization comes from the session. There is no new table.
+`GET /api/store-areas/department-templates` returns `SELECT category, count(*) FROM master_catalogue_entries WHERE retired_at IS NULL AND base_tier <= :tierLevel AND category IS NOT NULL GROUP BY category`.
 
-Concurrency: two simultaneous confirms could both pass `NOT EXISTS`. The impact is a duplicate department, which the store can delete. A partial unique index on `(organization_id, lower(name)) WHERE parent_id IS NULL` is out of scope (existing duplicate data may block it). It is recorded as a follow-up.
+`POST` accepts `{ names: string[] }` and inserts departments (`parent_id` NULL) with `INSERT ... SELECT ... WHERE NOT EXISTS`. It compares `lower(trim(name))` among that org's departments, trims names, caps their length, rejects blanks, and returns created and skipped lists. Admin and manager only, and there is no new table.
 
-### 7. First-run choice lives in the app, not in Clerk signup
+Concurrency: two simultaneous confirms could create a duplicate department, which the store can delete. A partial unique index is a recorded follow-up.
 
-The choice appears as a first-run step for an admin whose organization has zero products: "Use the base list" or "Upload my own". The base-list path shows a three-option supplier picker (API, Sigma, CH2) and a summary of what will be imported. The upload path routes to the existing upload page. The same actions stay reachable from the products page afterwards, which covers top-up and existing stores. The store-areas page gets a "Start from base list departments" button that opens the editable checklist.
+### 8. First-run choice lives in the app, not in Clerk signup
 
-### 8. Operator workflow stays a CLI
+The choice appears for an admin whose organization has zero products: "Use the base list" or "Upload my own". The base-list path shows a supplier picker (API, Sigma, CH2), a margin field (default 35%) with a note that costs are estimates, and a summary of what will be imported. The upload path routes to the existing upload page. The same actions stay reachable from the products page.
 
-The quarterly flow is: edit the sheet, run `npm run seed:master-catalogue` with `--dry-run`, read the diff, then run it live against Neon (Doppler, with the existing production confirmation guard). This reuses the retire and blank thresholds, validation, and the `catalogue_seed_runs` audit row. It adds no public surface. If a terminal stops being convenient, a gated Worker endpoint can be added later without changing the data model.
+### 9. Operator workflow stays a CLI
+
+The quarterly flow is:
+1. Edit the workbooks.
+2. Run `npm run seed:master-catalogue -- <fos.xlsx> <ethicals.xlsx> --dry-run`.
+3. Read the diff and the warnings.
+4. Run it live against Neon with the existing production confirmation guard.
+
+The workbooks stay in git-ignored `supplier-doc-examples/` and are never committed while the repo is public. Test fixtures are small synthetic workbooks, never extracts of the real data.
 
 ## Risks / Trade-offs
 
-- **[Prefill shows catalogue prices as the store's own prices]** → Prices are labelled as list prices in the adoption summary, and sync never overwrites edits.
-- **[Bad cost or retail data published to all new stores]** → The dry-run diff and blank guard apply, and `Cost $` and `RRP $` are required for ranked rows.
+- **[Estimated costs mislead credit claims or markdowns]** → Costs are labelled estimated until edited, and the margin is the store's own choice. The default margin is applied to the shelf price as given, GST included where it applies. A store with mostly GST-able lines may want a higher margin, and the first-run copy says so.
+- **[Real data leaks through the public repo]** → The workbooks live only in the ignored folder. Fixtures are synthetic. The runbook says so.
+- **[Bad retail data published to all new stores]** → The dry-run diff, the blank guard, tier-count output and row-level warnings all apply.
 - **[Missed tier-change webhook leaves locks stale]** → The lazy reconcile on status read and the post-action reconcile cover this.
-- **[Trial or Professional-trial stores import 50,000 and then fall to Free]** → This is exactly the freeze case, and the lock reconcile handles it.
-- **[Locked-product filtering misses a read path]** → A task enumerates every product read the add-expiry flow uses, with a test per path. Reports deliberately still include locked products' existing expiries.
-- **[Supplier SKU collisions between entries]** → `ON CONFLICT DO NOTHING` keeps the lower-rank entry, and the skipped count reports the rest.
-- **[Duplicate departments under concurrent confirms]** → Accepted and documented (decision 6).
+- **[Trial stores import more than Free allows, then fall to Free]** → This is exactly the freeze case.
+- **[Locked-product filtering misses a read path]** → A task enumerates every product read the add-expiry flow uses, with a test per path.
+- **[Supplier SKU collisions between entries]** (4 API codes repeat across the workbooks today) → `ON CONFLICT DO NOTHING` keeps the lower-tier, lower-id entry, and the skipped count reports the rest.
+- **[First live publish retires the legacy sample entries]** → The retirement threshold refuses it until confirmed, which is the intended behaviour. The runbook calls it out.
 
 ## Migration Plan
 
 One additive migration `0021_add_base_sku_list` (`.up.sql` and `.down.sql`):
 
-- Adds nullable columns and the CHECK constraints listed in the proposal Impact.
-- Adds a non-unique partial index on `master_catalogue_entries(base_rank) WHERE base_rank IS NOT NULL AND retired_at IS NULL`.
-- Adds an index on `products(organization_id, locked_over_plan)` and one on `products(catalogue_entry_id)`.
-- Makes no existing row change, so deploy needs no data backfill.
+- `master_catalogue_entries`: `base_tier smallint` (CHECK 1-3) and `alt_barcodes text[] NOT NULL DEFAULT '{}'`. Add a partial index on `base_tier WHERE retired_at IS NULL AND base_tier IS NOT NULL` and a GIN index on `alt_barcodes`.
+- `products`: `catalogue_entry_id` (FK, `ON DELETE SET NULL`, indexed), `base_list_cost_price`, `base_list_retail_price`, and `locked_over_plan boolean NOT NULL DEFAULT false` with an index on `(organization_id, locked_over_plan)`.
+- `organizations`: `base_list_supplier` (CHECK), `base_list_margin_pct smallint` (CHECK 0-90) and `base_list_adopted_at`.
+- No existing row changes, so deploy needs no data backfill.
 
 Rollout steps:
 
-- Update `database/migrations/manifest.json`, `catalog-fingerprint.json` and the prod-schema artifact. Add the three id lists from the migration checklist. `npm run test:migrations` must pass.
-- Deploy the Worker. All new routes are inert until the owner publishes a ranked sheet.
-- Run the seeder dry-run on the real sheet, then live. Production writes follow the existing guard and need explicit confirmation.
+- Update `database/migrations/manifest.json`, `catalog-fingerprint.json`, the prod-schema artifact, the three id lists and the pglite harness schema. `npm run test:migrations` must pass.
+- Apply `0021` to production before any Worker task merges.
+- Dry-run the owner's workbooks, then publish live under the production guard.
 
 Rollback: the down migration drops the added columns and indexes. Products created by adoption remain as ordinary products because the source columns are nullable.
 
 ## Open Questions
 
-- Resolved: the base list carries its own `Cost $` column and `Metro $` keeps its current meaning.
 - Should the department-template button also be hidden for stores that already have many departments? This is a UI nicety and can be decided during implementation.
