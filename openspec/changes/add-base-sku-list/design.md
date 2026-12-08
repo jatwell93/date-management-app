@@ -101,7 +101,7 @@ Rows without a price never reach the allowance, so `cost_price NOT NULL` always 
 Adoption and top-up run as a single `INSERT INTO products ... SELECT ... FROM master_catalogue_entries` in the Worker.
 
 - **Filters:** `retired_at IS NULL`, `base_tier IS NOT NULL`, `base_tier <= tierLevel`, and the chosen supplier's SKU `IS NOT NULL`.
-- **Exclusions:** entries whose primary or alternate barcodes, or chosen SKU, the organization already holds.
+- **Exclusions:** entries whose primary or alternate barcodes, or chosen SKU, the organization already holds. The alternate check uses `alt_barcodes && <the org's barcodes as text[]>` (GIN-indexable), not `= ANY`.
 - **Order and cap:** `base_tier, id`, with `LIMIT` set to the limit minus the live product count. `ON CONFLICT DO NOTHING` covers both unique indexes.
 - **Product values:** barcode is the primary barcode, SKU is the supplier code, retail is `rrp`, and cost is estimated (decision 3).
 
@@ -115,7 +115,7 @@ Nothing is streamed through the Worker, so there are no 50,000-row CPU or subreq
 
 The organization row records `base_list_supplier` (CHECK in `API`, `SIGMA`, `CH2`), `base_list_margin_pct` and `base_list_adopted_at`. Re-running with a different supplier is refused.
 
-**Enrichment** gains alternate-barcode matching: after the primary-barcode lookup misses, it looks for `$1 = ANY(alt_barcodes)` among active entries, backed by a GIN index.
+**Enrichment** gains alternate-barcode matching. After the primary-barcode lookup misses, it looks for `alt_barcodes @> ARRAY[$1]::text[]` among active entries. Containment is used deliberately: the default GIN array operator class serves `@>` and `&&`, not a scalar `= ANY(...)`, which would scan the catalogue.
 
 ### 5. Price sync compares against the imported snapshot
 
