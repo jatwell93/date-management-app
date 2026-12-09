@@ -4,7 +4,7 @@ Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the
 
 ## 1. Schema and production readiness
 
-- [ ] 1.1 (owner) Migration `0021_add_base_sku_list` (`.up.sql` and `.down.sql`) (#816): adds `master_catalogue_entries.cost_price` and `base_rank` (non-unique partial index on active ranked rows), `products.catalogue_entry_id` (FK, `ON DELETE SET NULL`), `base_list_cost_price`, `base_list_retail_price` and `locked_over_plan`, and `organizations.base_list_supplier` (CHECK `API`/`SIGMA`/`CH2`) and `base_list_adopted_at`. `products.retail_price` already exists from `0003` and is neither added nor dropped. Update `manifest.json`, `catalog-fingerprint.json`, the prod-schema artifact, the three id lists and the pglite harness schema. This is on `database/migrations/**`, so it goes on its own PR from the default branch.
+- [ ] 1.1 (owner) Migration `0021_add_base_sku_list` (`.up.sql` and `.down.sql`) (#816): adds `master_catalogue_entries.base_tier` (smallint, CHECK 1-3, partial index on active listed rows) and `alt_barcodes` (`text[] NOT NULL DEFAULT '{}'`, GIN index), `products.catalogue_entry_id` (FK, `ON DELETE SET NULL`), `base_list_cost_price`, `base_list_retail_price` and `locked_over_plan`, and `organizations.base_list_supplier` (CHECK `API`/`SIGMA`/`CH2`), `base_list_margin_pct` (smallint, CHECK 0-90) and `base_list_adopted_at`. No cost column on the catalogue: cost is estimated per store. `products.retail_price` already exists from `0003` and is neither added nor dropped. Update `manifest.json`, `catalog-fingerprint.json`, the prod-schema artifact, the three id lists and the pglite harness schema. This is on `database/migrations/**`, so it goes on its own PR from the default branch.
       Demo: the migration applies and rolls back cleanly on a scratch database.
       Acceptance: `npm run test:migrations` and `npm run test:db` pass; a pglite test shows the down migration restores the prior columns and leaves `retail_price` intact.
 - [ ] 1.2 (owner) Apply `0021` to production following `docs/migrations-deploy-runbook.md`, before any Worker task merges (#817): the Worker auto-deploys on merge to the default branch and its new routes read these columns.
@@ -14,43 +14,43 @@ Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the
 
 ## 2. The owner's sheet
 
-- [ ] 2.1 Seeder accepts the new layout (#818): extend `src/operations/master-catalogue-seed.ts`, its CLI and tests with `Department`, `Category`, `Cost $` and `Base Rank`, chosen by the presence of a `Department` header (design decision 2). Validate positive integer ranks unique across the whole sheet, non-negative cost, and cost and `RRP $` on ranked rows. Retiring an entry clears its rank. Ranked fields join the blank-value guard and the dry-run diff. Add a sample new-layout workbook fixture and document the columns and the quarterly refresh in `docs/csv-upload-format.md` or a sibling doc.
+- [ ] 2.1 Seeder reads the owner's workbooks (#818): extend `src/operations/master-catalogue-seed.ts`, its CLI and tests to read the owner's format as it is (design decision 2): several workbook paths in one run, first sheet only, layout chosen by a `Department Description` header. Map `Item Description`, `Department Description`, `Category Description`, `Price` (RRP), `Brand` and the three PDE columns; derive `base_tier` from the `500-list`/`5000-list` flags (a missing column reads as 0). Zero-pad numeric API codes shorter than 6 digits, treat a `0` supplier code as missing, parse `Aliases` as a tuple of strings without `eval`, and pick the primary barcode (first 13-digit, else 12/14/8-digit) with the rest in `alt_barcodes`. Refuse on a barcode shared by two rows and on any tier cap breach (Free 500, Free+Starter 5,000, listed 50,000). Warn with row numbers on a row with no barcode (skipped) or no price (stored, not listed). Retiring an entry clears its tier. The dry run prints per-tier counts. Add small synthetic fixtures only (never real data: the repo is public) and document the format and the quarterly refresh in `docs/csv-upload-format.md` or a sibling doc. Enrichment also matches `alt_barcodes` (brand-supplier-mapping delta).
       Blocked by: 1.1.
-      Demo: a dry run on the sample workbook prints added, changed and retired counts, and a legacy workbook still publishes unchanged.
-      Acceptance: `npm run test:operations` passes with cases for duplicate rank, missing cost on a ranked row, legacy layout, blank-guard refusal, retirement clearing rank, and a rank swap between two rows in one run.
-- [ ] 2.2 (owner) Build the real base sheet (#819): your ranked SKUs with API, Sigma and CH2 codes, cost, RRP, department and category, in the layout the 2.1 doc describes. Only the owner has this data. Keep at least 500 rows so Free is fully served, and aim for the sizes you intend to sell (5,000 and 50,000).
+      Demo: a dry run on a synthetic owner-format fixture prints added, changed and retired counts plus per-tier counts and the gap warnings, and a legacy workbook still publishes unchanged.
+      Acceptance: `npm run test:operations` passes with cases for tier derivation, a Starter cap breach, a shared barcode, a padded API code, a `0` Sigma code, alias parsing and primary choice, the no-barcode and no-price warnings, retirement clearing tier, the legacy layout and the blank guard; a Worker test shows enrichment matching an alternate barcode.
+- [ ] 2.2 (owner) Ready the real workbooks (#819): in the fos and ethicals workbooks kept in the git-ignored `supplier-doc-examples/`, add a `5000-list` column of 1s to the ethicals workbook. Trim Free plus Starter to 5,000 or fewer (5,108 today, counting every 500-list row as Starter). Resolve the 8 barcodes shared between rows. Fill what you can of the gaps: 387 missing prices, 89 missing brands, 8 missing departments, 103 missing categories and 87 rows with no barcode. Delete the stale `Sheet2`. Only the owner has this data.
       Blocked by: 2.1.
-      Demo: a dry run of the real sheet against a scratch database reports no validation errors.
-      Acceptance: the dry-run diff reads as expected and every ranked row has cost and RRP.
+      Demo: a dry run of both workbooks against a scratch database reports no errors, and the remaining warnings are ones you accept.
+      Acceptance: the dry run shows Free ≤ 500 and Free + Starter ≤ 5,000, with no shared-barcode error.
 
 ## 3. Adopt the base list
 
-- [ ] 3.1 A store adopts the base list (#820): Worker routes `POST /api/base-list/adopt` and `GET /api/base-list/status`, admin and manager only, with the organization and tier from the session. One set-based `INSERT ... SELECT` with brand creation (`source = 'REFERENCE'`) and linking, skip and limit counts, an idempotent re-run, refusal when the supplier differs from the recorded one, and refusal when over plan. Route wiring in `workers/src/index-minimal.ts`; shared types in `shared/`.
+- [ ] 3.1 A store adopts the base list (#820): Worker routes `POST /api/base-list/adopt` and `GET /api/base-list/status`, admin and manager only, with the organization and tier from the session. The request takes a supplier and a target margin (whole percent 0 to 90, default 35); cost is `round(rrp * (1 - margin/100), 2)` and the margin is recorded on the organization. One set-based `INSERT ... SELECT` ordered by tier then id, excluding entries whose primary or alternate barcode or chosen SKU the store already holds, with brand creation (`source = 'REFERENCE'`) and linking, skip and limit counts, an idempotent re-run, refusal when the supplier differs from the recorded one, and refusal when over plan. Route wiring in `workers/src/index-minimal.ts`; shared types in `shared/`.
       Blocked by: 1.2.
-      Demo: against a seeded test database, a Free org adopts with Sigma and gets only the rank 1 to 500 rows that have a Sigma code, with the skipped counts reported.
-      Acceptance: pglite tests (`npm run test:db`) cover the tier cut-off, missing-supplier skip, limit reached at 480 existing, barcode and SKU conflict with an own product, idempotent re-run, team-member refusal, payload organization ignored, and tenant isolation (mutation-verified); `(cd workers && npm run typecheck)` passes.
-- [ ] 3.2 First-run choice UI (#821): for an admin with zero products, "Use the base list" or "Upload my own". The base-list path has a supplier picker (API, Sigma, CH2) and a pre-import summary, then calls adopt. The upload path routes to the existing upload page. The same actions are reachable from the products page.
+      Demo: against a seeded test database, a Free org adopts with Sigma at the default margin and gets only the Free rows that have a Sigma code, each with cost at 65% of RRP, with the skipped counts reported.
+      Acceptance: pglite tests (`npm run test:db`) cover the tier cut-off, the margin maths and out-of-range refusal, missing-supplier skip, limit reached at 480 existing, barcode (including an alternate barcode) and SKU conflict with an own product, idempotent re-run, team-member refusal, payload organization ignored, and tenant isolation (mutation-verified); `(cd workers && npm run typecheck)` passes.
+- [ ] 3.2 First-run choice UI (#821): for an admin with zero products, "Use the base list" or "Upload my own". The base-list path has a supplier picker (API, Sigma, CH2), a target-margin field (default 35%) explaining that costs are estimates the store can edit, and a pre-import summary, then calls adopt. Products show an "estimated" marker on cost until edited. The upload path routes to the existing upload page. The same actions are reachable from the products page.
       Blocked by: 3.1.
       Demo: a new organization chooses the base list and lands on a populated products page; choosing upload opens the existing flow.
       Acceptance: `npm run test:frontend:diff` passes with component tests for both branches and the error and over-plan states; `npm run lint` is clean.
 
 ## 4. Grow and refresh
 
-- [ ] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a products-page button. It works for stores that began with their own list and records the supplier when none is set.
+- [ ] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a products-page button. It uses the recorded supplier and margin, works for stores that began with their own list, and records the supplier and margin when none is set.
       Blocked by: 3.1.
-      Demo: upgrading a Free store to Starter and topping up adds ranks 501 to 5,000 and leaves the first 500 unchanged.
+      Demo: upgrading a Free store to Starter and topping up adds the Starter rows and leaves the Free products unchanged.
       Acceptance: pglite tests cover the upgrade top-up, an own-list store topping up, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the button.
-- [ ] 4.2 Price sync (#823): Worker route `POST /api/base-list/sync`, "new prices available" in `status`, and a products-page banner with a result summary. Only untouched prices change, judged against the imported snapshot; edited and retired products are counted and left alone.
+- [ ] 4.2 Price sync (#823): Worker route `POST /api/base-list/sync`, "new prices available" in `status`, and a products-page banner with a result summary. Only untouched products change, judged against the imported snapshot: retail follows the new RRP and cost is re-estimated at the organization's margin. An optional new margin in the request updates the recorded margin first. Edited and retired products are counted and left alone.
       Blocked by: 3.1.
-      Demo: after a seeder refresh that raises one cost, the banner reports one change, sync updates an untouched product and skips an edited one.
-      Acceptance: pglite tests cover an untouched price following the list, an edited price kept, a retired entry left alone, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the banner.
+      Demo: after a seeder refresh that raises one RRP, the banner reports one change, sync updates an untouched product's retail and estimated cost and skips an edited one.
+      Acceptance: pglite tests cover an untouched price following the list, a margin change re-estimating untouched costs, an edited price kept, a retired entry left alone, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the banner.
 
 ## 5. Downgrade freeze
 
 - [ ] 5.1 Lock reconcile (#824): a function (design decision 5) called from the tier-change path in `workers/src/stripe/stripe-persistence.ts`, after adopt, top-up and sync, and lazily from `GET /api/base-list/status`. Own products are never locked, and locks clear when under the limit.
       Blocked by: 3.1.
-      Demo: downgrading a Professional org holding 20,000 list products to Free leaves 500 unlocked and the rest locked, with nothing deleted.
-      Acceptance: pglite tests cover the lock count and rank order, own products never locked, upgrade clearing locks, own products alone over the limit, and recovery from a missed webhook through the status read.
+      Demo: downgrading a Professional org holding every list product to Free leaves only Free-row products unlocked, with nothing deleted.
+      Acceptance: pglite tests cover the lock count and tier-then-id order (Professional rows locked first), own products never locked, upgrade clearing locks, own products alone over the limit, and recovery from a missed webhook through the status read.
 - [ ] 5.2 Locked products leave lookup (#825): exclude them from product search, barcode lookup for the add-expiry flow and the product list, while existing `inventory_items` still resolve. First enumerate every product read path the add-expiry flow uses and list it in the PR description. Add an over-plan banner that explains the freeze and the options.
       Blocked by: 5.1.
       Demo: a locked product cannot be found when adding an expiry, but its existing expiries are still listed.
@@ -79,5 +79,5 @@ Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the
       Acceptance: `npm run test:migrations`, `npm run test:db`, `npm run test:operations`, `(cd workers && npm run typecheck)` and `npm run lint` pass, and the Stripe webhook triggers the lock reconcile.
 - [ ] 7.4 (owner) Publish the real sheet to production Neon (#830): dry run, read the diff, then a live run under the production-confirmation guard.
       Blocked by: 1.2, 2.2, 7.3.
-      Demo: the production catalogue holds the ranked list and `status` reports the expected tier allowances.
-      Acceptance: a new Free test organization adopts the list and gets exactly the rank 1 to 500 rows, and no other production data changes.
+      Demo: the production catalogue holds the tiered list and `status` reports the expected tier allowances.
+      Acceptance: a new Free test organization adopts the list and gets exactly the Free rows for its supplier, and no other production data changes. The first live run retires the legacy sample entries; confirm it past the retirement threshold deliberately.
