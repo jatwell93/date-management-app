@@ -1039,6 +1039,20 @@
       "default": null
     },
     {
+      "table": "master_catalogue_entries",
+      "name": "base_tier",
+      "type": "smallint",
+      "not_null": false,
+      "default": null
+    },
+    {
+      "table": "master_catalogue_entries",
+      "name": "alt_barcodes",
+      "type": "text[]",
+      "not_null": true,
+      "default": "'{}'::text[]"
+    },
+    {
       "table": "metrics_snapshots",
       "name": "id",
       "type": "integer",
@@ -1508,6 +1522,27 @@
       "default": "false"
     },
     {
+      "table": "organizations",
+      "name": "base_list_supplier",
+      "type": "text",
+      "not_null": false,
+      "default": null
+    },
+    {
+      "table": "organizations",
+      "name": "base_list_margin_pct",
+      "type": "smallint",
+      "not_null": false,
+      "default": null
+    },
+    {
+      "table": "organizations",
+      "name": "base_list_adopted_at",
+      "type": "timestamp(3) without time zone",
+      "not_null": false,
+      "default": null
+    },
+    {
       "table": "processed_webhook_events",
       "name": "id",
       "type": "text",
@@ -1618,6 +1653,34 @@
       "type": "integer",
       "not_null": false,
       "default": null
+    },
+    {
+      "table": "products",
+      "name": "catalogue_entry_id",
+      "type": "integer",
+      "not_null": false,
+      "default": null
+    },
+    {
+      "table": "products",
+      "name": "base_list_cost_price",
+      "type": "double precision",
+      "not_null": false,
+      "default": null
+    },
+    {
+      "table": "products",
+      "name": "base_list_retail_price",
+      "type": "double precision",
+      "not_null": false,
+      "default": null
+    },
+    {
+      "table": "products",
+      "name": "locked_over_plan",
+      "type": "boolean",
+      "not_null": true,
+      "default": "false"
     },
     {
       "table": "refresh_tokens",
@@ -3016,11 +3079,27 @@
     },
     {
       "table": "master_catalogue_entries",
+      "name": "idx_master_catalogue_entries_alt_barcodes",
+      "definition": "CREATE INDEX idx_master_catalogue_entries_alt_barcodes ON public.master_catalogue_entries USING gin (alt_barcodes)",
+      "unique": false,
+      "primary": false,
+      "predicate": null
+    },
+    {
+      "table": "master_catalogue_entries",
       "name": "idx_master_catalogue_entries_api_sku",
       "definition": "CREATE INDEX idx_master_catalogue_entries_api_sku ON public.master_catalogue_entries USING btree (api_sku)",
       "unique": false,
       "primary": false,
       "predicate": null
+    },
+    {
+      "table": "master_catalogue_entries",
+      "name": "idx_master_catalogue_entries_base_tier",
+      "definition": "CREATE INDEX idx_master_catalogue_entries_base_tier ON public.master_catalogue_entries USING btree (base_tier) WHERE ((base_tier IS NOT NULL) AND (retired_at IS NULL))",
+      "unique": false,
+      "primary": false,
+      "predicate": "((base_tier IS NOT NULL) AND (retired_at IS NULL))"
     },
     {
       "table": "master_catalogue_entries",
@@ -3277,6 +3356,22 @@
       "unique": false,
       "primary": false,
       "predicate": null
+    },
+    {
+      "table": "products",
+      "name": "idx_products_catalogue_entry_id",
+      "definition": "CREATE INDEX idx_products_catalogue_entry_id ON public.products USING btree (catalogue_entry_id) WHERE (catalogue_entry_id IS NOT NULL)",
+      "unique": false,
+      "primary": false,
+      "predicate": "(catalogue_entry_id IS NOT NULL)"
+    },
+    {
+      "table": "products",
+      "name": "idx_products_locked_over_plan",
+      "definition": "CREATE INDEX idx_products_locked_over_plan ON public.products USING btree (organization_id) WHERE locked_over_plan",
+      "unique": false,
+      "primary": false,
+      "predicate": "locked_over_plan"
     },
     {
       "table": "products",
@@ -4642,6 +4737,12 @@
     },
     {
       "table": "master_catalogue_entries",
+      "name": "master_catalogue_entries_alt_barcodes_not_null",
+      "type": "n",
+      "definition": "NOT NULL alt_barcodes"
+    },
+    {
+      "table": "master_catalogue_entries",
       "name": "master_catalogue_entries_barcode_key",
       "type": "u",
       "definition": "UNIQUE (barcode)"
@@ -4651,6 +4752,12 @@
       "name": "master_catalogue_entries_barcode_not_null",
       "type": "n",
       "definition": "NOT NULL barcode"
+    },
+    {
+      "table": "master_catalogue_entries",
+      "name": "master_catalogue_entries_base_tier_check",
+      "type": "c",
+      "definition": "CHECK ((base_tier = ANY (ARRAY[1, 2, 3])))"
     },
     {
       "table": "master_catalogue_entries",
@@ -5068,6 +5175,18 @@
     },
     {
       "table": "organizations",
+      "name": "organizations_base_list_margin_pct_check",
+      "type": "c",
+      "definition": "CHECK (((base_list_margin_pct >= 0) AND (base_list_margin_pct <= 90)))"
+    },
+    {
+      "table": "organizations",
+      "name": "organizations_base_list_supplier_check",
+      "type": "c",
+      "definition": "CHECK ((base_list_supplier = ANY (ARRAY['API'::text, 'SIGMA'::text, 'CH2'::text])))"
+    },
+    {
+      "table": "organizations",
       "name": "organizations_created_at_not_null",
       "type": "n",
       "definition": "NOT NULL created_at"
@@ -5146,6 +5265,12 @@
     },
     {
       "table": "products",
+      "name": "products_catalogue_entry_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (catalogue_entry_id) REFERENCES master_catalogue_entries(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "products",
       "name": "products_cost_price_not_null",
       "type": "n",
       "definition": "NOT NULL cost_price"
@@ -5161,6 +5286,12 @@
       "name": "products_id_not_null",
       "type": "n",
       "definition": "NOT NULL id"
+    },
+    {
+      "table": "products",
+      "name": "products_locked_over_plan_not_null",
+      "type": "n",
+      "definition": "NOT NULL locked_over_plan"
     },
     {
       "table": "products",
