@@ -15,7 +15,7 @@ import {
 
 test('parses a workbook path and supported flags', () => {
   assert.deepEqual(parseSeedMasterCatalogueArgs(['catalogue.xlsx']), {
-    workbookPath: 'catalogue.xlsx',
+    workbookPaths: ['catalogue.xlsx'],
     dryRun: false,
     confirmRetirements: false,
     confirmBlankedFields: false,
@@ -23,7 +23,7 @@ test('parses a workbook path and supported flags', () => {
   assert.deepEqual(
     parseSeedMasterCatalogueArgs(['--confirm-retirements', 'catalogue.xlsx', '--dry-run']),
     {
-      workbookPath: 'catalogue.xlsx',
+      workbookPaths: ['catalogue.xlsx'],
       dryRun: true,
       confirmRetirements: true,
       confirmBlankedFields: false,
@@ -36,40 +36,46 @@ test('parses a workbook path and supported flags', () => {
   );
 });
 
-test('rejects missing paths, unknown flags, and multiple workbook paths', () => {
+test('accepts several workbook paths in one run', () => {
+  assert.deepEqual(parseSeedMasterCatalogueArgs(['fos.xlsx', '--dry-run', 'ethicals.xlsx']), {
+    workbookPaths: ['fos.xlsx', 'ethicals.xlsx'],
+    dryRun: true,
+    confirmRetirements: false,
+    confirmBlankedFields: false,
+  });
+});
+
+test('rejects missing paths and unknown flags', () => {
   assert.throws(() => parseSeedMasterCatalogueArgs([]), /workbook path is required/);
   assert.throws(() => parseSeedMasterCatalogueArgs(['--dry-run']), /workbook path is required/);
   assert.throws(
     () => parseSeedMasterCatalogueArgs(['catalogue.xlsx', '--force']),
     /Unknown option: --force/,
   );
-  assert.throws(
-    () => parseSeedMasterCatalogueArgs(['a.xlsx', 'b.xlsx']),
-    /exactly one workbook path/,
-  );
 });
 
 test('rejects a live production seed from the sample workbook, wherever it was copied', () => {
   const live = { dryRun: false, confirmRetirements: true, confirmBlankedFields: true };
-  for (const workbookPath of [
-    'supplier-doc-examples/sample_100_ipa_price_brands.xlsx',
-    '/tmp/SAMPLE_100_IPA_PRICE_BRANDS.XLSX',
+  for (const workbookPaths of [
+    ['supplier-doc-examples/sample_100_ipa_price_brands.xlsx'],
+    ['/tmp/SAMPLE_100_IPA_PRICE_BRANDS.XLSX'],
+    ['full_catalogue.xlsx', 'supplier-doc-examples/sample_100_ipa_price_brands.xlsx'],
   ]) {
     assert.throws(
-      () => assertSafeSeedInvocation({ workbookPath, ...live }, 'production'),
+      () => assertSafeSeedInvocation({ workbookPaths, ...live }, 'production'),
       /Refusing to live-seed the production catalogue from the sample workbook/,
     );
   }
 
-  const sample = 'supplier-doc-examples/sample_100_ipa_price_brands.xlsx';
+  const sample = ['supplier-doc-examples/sample_100_ipa_price_brands.xlsx'];
   assert.doesNotThrow(() =>
-    assertSafeSeedInvocation({ workbookPath: sample, ...live, dryRun: true }, 'production'),
+    assertSafeSeedInvocation({ workbookPaths: sample, ...live, dryRun: true }, 'production'),
   );
   assert.doesNotThrow(() =>
-    assertSafeSeedInvocation({ workbookPath: sample, ...live }, 'development'),
+    assertSafeSeedInvocation({ workbookPaths: sample, ...live }, 'development'),
   );
   assert.doesNotThrow(() =>
-    assertSafeSeedInvocation({ workbookPath: 'full_catalogue.xlsx', ...live }, 'production'),
+    assertSafeSeedInvocation({ workbookPaths: ['full_catalogue.xlsx'], ...live }, 'production'),
   );
 });
 
@@ -83,6 +89,8 @@ test('preserves validation details and the prospective diff in CLI JSON', () => 
     skippedBlankRows: 1,
     errorCount: 1,
     errors: [{ row: 7, message: 'Duplicate barcode 123; first seen on row 2' }],
+    warnings: [],
+    tierCounts: { free: 0, starter: 0, professional: 0, unlisted: 0 },
     retiredBarcodes: ['111', '222'],
     blankedEntries: 1,
     blankedFields: { rrp: 1 },

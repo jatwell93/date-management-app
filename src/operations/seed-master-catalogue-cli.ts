@@ -2,7 +2,7 @@
  * Master-catalogue seed CLI entry point (task 3.4, issue #393).
  *
  * Usage:
- *   npm run seed:master-catalogue -- <workbook.xlsx> [--dry-run]
+ *   npm run seed:master-catalogue -- <workbook.xlsx> [<more.xlsx> ...] [--dry-run]
  *       [--confirm-retirements] [--confirm-blanked-fields]
  *
  * Prints the seed result as JSON on stdout. On failure prints the error as
@@ -45,11 +45,11 @@ import {
   SAMPLE_WORKBOOK_NAME,
   seedMasterCatalogue,
 } from './master-catalogue-seed';
-import { parseMasterCatalogueWorkbook } from './master-catalogue-workbook';
+import { parseMasterCatalogueWorkbooks } from './master-catalogue-workbook';
 import { withConnection } from './with-connection';
 
 export interface SeedMasterCatalogueArgs {
-  workbookPath: string;
+  workbookPaths: string[];
   dryRun: boolean;
   confirmRetirements: boolean;
   confirmBlankedFields: boolean;
@@ -76,9 +76,8 @@ export function parseSeedMasterCatalogueArgs(args: string[]): SeedMasterCatalogu
   }
 
   if (paths.length === 0) throw new Error('A master catalogue workbook path is required');
-  if (paths.length !== 1) throw new Error('Provide exactly one workbook path');
 
-  return { workbookPath: paths[0], ...flags };
+  return { workbookPaths: paths, ...flags };
 }
 
 /**
@@ -93,7 +92,7 @@ export function assertSafeSeedInvocation(
   if (
     environment === 'production' &&
     !args.dryRun &&
-    path.basename(args.workbookPath).toLowerCase() === SAMPLE_WORKBOOK_NAME
+    args.workbookPaths.some((p) => path.basename(p).toLowerCase() === SAMPLE_WORKBOOK_NAME)
   ) {
     throw new Error('Refusing to live-seed the production catalogue from the sample workbook');
   }
@@ -169,7 +168,7 @@ async function run(): Promise<void> {
 
   // Read the workbook before connecting: a missing or unreadable file should
   // not cost a database session.
-  const parsed = await parseMasterCatalogueWorkbook(args.workbookPath);
+  const parsed = await parseMasterCatalogueWorkbooks(args.workbookPaths);
 
   const client = new Client({
     connectionString,
@@ -181,7 +180,7 @@ async function run(): Promise<void> {
   const result = await withConnection(client, 'Catalogue seed', async () => {
     await verifyMigrationRole(client, process.env.MIGRATION_ROLE);
     return seedMasterCatalogue(client, parsed, {
-      sourceFileName: path.basename(args.workbookPath),
+      sourceFileName: args.workbookPaths.map((p) => path.basename(p)).join(', '),
       dryRun: args.dryRun,
       confirmRetirements: args.confirmRetirements,
       confirmBlankedFields: args.confirmBlankedFields,

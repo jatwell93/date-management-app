@@ -10,11 +10,16 @@
  * Only the first worksheet is read, and its first row is the header, matching
  * the supplier price file this is fed (`supplier-doc-examples/`).
  */
+import path from 'node:path';
+
 import ExcelJS from 'exceljs';
 
 import {
   normalizeMasterCatalogueRows,
+  normalizeMasterCatalogueSheets,
   type MasterCatalogueParseResult,
+  type MasterCatalogueRowError,
+  type MasterCatalogueSheet,
 } from './master-catalogue-seed';
 
 /**
@@ -57,7 +62,32 @@ export async function parseMasterCatalogueWorkbook(
 ): Promise<MasterCatalogueParseResult> {
   const rows = await readFirstSheetRows(workbookPath);
   if (rows === null) {
-    return { entries: [], skipped: 0, errors: [{ row: 1, message: 'Workbook has no sheets' }] };
+    return {
+      entries: [],
+      skipped: 0,
+      errors: [{ row: 1, message: 'Workbook has no sheets' }],
+      warnings: [],
+    };
   }
   return normalizeMasterCatalogueRows(rows);
+}
+
+/**
+ * Reads several workbooks (first sheet of each) as one catalogue, so barcodes
+ * are checked across files and tier caps apply to the whole set. A workbook
+ * with no sheets is reported as an error against its own file name.
+ */
+export async function parseMasterCatalogueWorkbooks(
+  workbookPaths: string[],
+): Promise<MasterCatalogueParseResult> {
+  const sheets: MasterCatalogueSheet[] = [];
+  const missing: MasterCatalogueRowError[] = [];
+  for (const workbookPath of workbookPaths) {
+    const name = path.basename(workbookPath);
+    const rows = await readFirstSheetRows(workbookPath);
+    if (rows === null) missing.push({ row: 1, message: 'Workbook has no sheets', file: name });
+    else sheets.push({ name, rows });
+  }
+  const parsed = normalizeMasterCatalogueSheets(sheets);
+  return { ...parsed, errors: [...missing, ...parsed.errors] };
 }
