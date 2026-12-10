@@ -33,6 +33,14 @@
  */
 import { escapeSpreadsheetFormula } from '../../shared/domain/csv-injection';
 import { MigrationExecutionError, type MigrationClient } from '../database/migrations/runner';
+import {
+  BASE_TIER_CAPS,
+  chooseBarcodes,
+  isFlagOn,
+  normalizeSupplierCode,
+  parseAliasTokens,
+  tierFromFlags,
+} from './master-catalogue-owner-format';
 
 export const SAMPLE_WORKBOOK_NAME = 'sample_100_ipa_price_brands.xlsx';
 export const DEFAULT_RETIREMENT_THRESHOLD = 0.1;
@@ -50,6 +58,7 @@ const OPTIONAL_FIELDS = [
   'subCategory',
   'rrp',
   'metroPrice',
+  'baseTier',
 ] as const;
 export type OptionalField = (typeof OPTIONAL_FIELDS)[number];
 
@@ -65,17 +74,41 @@ export interface MasterCatalogueSeedEntry {
   subCategory: string | null;
   rrp: number | null;
   metroPrice: number | null;
+  /** 1 Free, 2 Starter, 3 Professional; null when the entry is not in the base list. */
+  baseTier: number | null;
+  /** Barcodes other than `barcode` that identify the same product. */
+  altBarcodes: string[];
 }
 
+/** `file` is set when the row came from a named workbook. */
 export interface MasterCatalogueRowError {
   row: number;
   message: string;
+  file?: string;
 }
+
+export type MasterCatalogueRowWarning = MasterCatalogueRowError;
 
 export interface MasterCatalogueParseResult {
   entries: MasterCatalogueSeedEntry[];
   skipped: number;
   errors: MasterCatalogueRowError[];
+  /** Gaps that do not stop a publish: a row skipped for no barcode, a row stored without a price. */
+  warnings: MasterCatalogueRowWarning[];
+}
+
+/** Entries per tier as the workbook lists them; `unlisted` holds the entries with no tier. */
+export interface BaseTierCounts {
+  free: number;
+  starter: number;
+  professional: number;
+  unlisted: number;
+}
+
+/** One workbook's rows (header first). `name` labels its errors; null for an unnamed sheet. */
+export interface MasterCatalogueSheet {
+  name: string | null;
+  rows: unknown[][];
 }
 
 export interface MasterCatalogueSeedResult {
@@ -87,6 +120,9 @@ export interface MasterCatalogueSeedResult {
   skippedBlankRows: number;
   errorCount: number;
   errors: MasterCatalogueRowError[];
+  warnings: MasterCatalogueRowWarning[];
+  /** Entries per base-list tier in the workbook. */
+  tierCounts: BaseTierCounts;
   retiredBarcodes: string[];
   /** Existing entries that would lose a stored value in at least one optional field. */
   blankedEntries: number;
@@ -197,58 +233,117 @@ function priceValue(value: unknown): number | null {
  * row is row 2.
  */
 export function normalizeMasterCatalogueRows(rows: unknown[][]): MasterCatalogueParseResult {
-  const [headerRow = [], ...dataRows] = rows;
+  return normalizeMasterCatalogueSheets([{ name: null, rows }]);
+}
+
+/**
+ * Turns several workbooks' rows into one set of entries. Each sheet is read in
+ * the layout its header picks, and barcodes (primary and alternate) are unique
+ * across every sheet. Tier caps are checked over the whole set.
+ */
+export function normalizeMasterCatalogueSheets(
+  sheets: MasterCatalogueSheet[],
+): MasterCatalogueParseResult {
+  const state: ParseState = {
+    entries: [],
+    skipped: 0,
+    errors: [],
+    warnings: [],
+    barcodeRows: new Map(),
+  };
+  for (const sheet of sheets) readSheet(sheet, state);
+  checkTierCaps(state);
+  const { entries, skipped, errors, warnings } = state;
+  return { entries, skipped, errors, warnings };
+}
+
+interface ParseState extends MasterCatalogueParseResult {
+  /** Every barcode seen so far, with where it was first seen. */
+  barcodeRows: Map<string, string>;
+}
+
+/** What a data row yields: an entry (with warnings), a rejection, or a skip. */
+type RowReading =
+  { entry: MasterCatalogueSeedEntry; warnings: string[] } | { error: string } | { skip: string };
+
+interface Layout {
+  required: readonly string[];
+  read: (at: (name: string) => unknown) => RowReading;
+}
+
+function located(item: MasterCatalogueRowError, name: string | null): MasterCatalogueRowError {
+  return name === null ? item : { ...item, file: name };
+}
+
+function readSheet(sheet: MasterCatalogueSheet, state: ParseState): void {
+  const [headerRow = [], ...dataRows] = sheet.rows;
   const headers = new Map(
     headerRow.map((header, index) => [textValue(header)?.toUpperCase() ?? '', index]),
   );
-  const missingHeaders = REQUIRED_HEADERS.filter((name) => !headers.has(name.toUpperCase()));
-  if (missingHeaders.length > 0) {
-    return {
-      entries: [],
-      skipped: 0,
-      errors: [
-        {
-          row: 1,
-          message: `Header row is missing required column(s): ${missingHeaders.join(', ')}`,
-        },
-      ],
-    };
+  const layout = headers.has('DEPARTMENT DESCRIPTION') ? OWNER_LAYOUT : LEGACY_LAYOUT;
+  const missing = layout.required.filter((name) => !headers.has(name.toUpperCase()));
+  if (missing.length > 0) {
+    const message = `Header row is missing required column(s): ${missing.join(', ')}`;
+    state.errors.push(located({ row: 1, message }, sheet.name));
+    return;
   }
-
-  const entries: MasterCatalogueSeedEntry[] = [];
-  const errors: MasterCatalogueRowError[] = [];
-  const barcodeRows = new Map<string, number>();
-  let skipped = 0;
-
-  dataRows.forEach((row, index) => {
-    const rowNumber = index + 2;
-    if (isBlankRow(row)) {
-      skipped += 1;
-      return;
-    }
-    const outcome = readRow(headers, row, barcodeRows);
-    if (typeof outcome === 'string') {
-      errors.push({ row: rowNumber, message: outcome });
-      return;
-    }
-    barcodeRows.set(outcome.barcode, rowNumber);
-    entries.push(outcome);
-  });
-
-  return { entries, skipped, errors };
+  dataRows.forEach((row, index) => readDataRow(sheet.name, layout, headers, row, index + 2, state));
 }
 
-/** The entry a data row describes, or the reason it is rejected. */
-function readRow(
+function readDataRow(
+  name: string | null,
+  layout: Layout,
   headers: Map<string, number>,
   row: unknown[],
-  barcodeRows: Map<string, number>,
-): MasterCatalogueSeedEntry | string {
-  const entry = entryFromRow((name) => cellAt(headers, row, name));
-  if (entry === null) return 'Description, barcode, and brand are required';
-  const firstRow = barcodeRows.get(entry.barcode);
-  if (firstRow != null) return `Duplicate barcode ${entry.barcode}; first seen on row ${firstRow}`;
-  return entry;
+  rowNumber: number,
+  state: ParseState,
+): void {
+  if (isBlankRow(row)) {
+    state.skipped += 1;
+    return;
+  }
+  const reading = layout.read((column) => cellAt(headers, row, column));
+  const where = located({ row: rowNumber, message: '' }, name);
+  if ('error' in reading) {
+    state.errors.push({ ...where, message: reading.error });
+  } else if ('skip' in reading) {
+    state.warnings.push({ ...where, message: reading.skip });
+  } else {
+    acceptEntry(reading, where, state);
+  }
+}
+
+/** Adds the entry unless one of its barcodes is already taken by an earlier row. */
+function acceptEntry(
+  reading: { entry: MasterCatalogueSeedEntry; warnings: string[] },
+  where: MasterCatalogueRowError,
+  state: ParseState,
+): void {
+  const { entry } = reading;
+  const barcodes = [entry.barcode, ...entry.altBarcodes];
+  const taken = barcodes.find((barcode) => state.barcodeRows.has(barcode));
+  if (taken !== undefined) {
+    const first = state.barcodeRows.get(taken);
+    state.errors.push({ ...where, message: `Duplicate barcode ${taken}; first seen on ${first}` });
+    return;
+  }
+  const place = where.file === undefined ? `row ${where.row}` : `${where.file} row ${where.row}`;
+  for (const barcode of barcodes) state.barcodeRows.set(barcode, place);
+  state.entries.push(entry);
+  for (const message of reading.warnings) state.warnings.push({ ...where, message });
+}
+
+/** Adds an error for each tier whose cumulative count is over its cap. */
+function checkTierCaps(state: ParseState): void {
+  for (const { tier, cap, label } of BASE_TIER_CAPS) {
+    const count = state.entries.filter((e) => e.baseTier !== null && e.baseTier <= tier).length;
+    if (count > cap) {
+      state.errors.push({
+        row: 1,
+        message: `The ${label} list has ${count} entries; the cap is ${cap}`,
+      });
+    }
+  }
 }
 
 function isBlankRow(row: unknown[]): boolean {
@@ -260,26 +355,85 @@ function cellAt(headers: Map<string, number>, row: unknown[], name: string): unk
   return index == null ? undefined : row[index];
 }
 
-/** The entry a row describes, or null when a required field is empty. */
-function entryFromRow(at: (name: string) => unknown): MasterCatalogueSeedEntry | null {
+/** The entry a legacy-layout row describes, or the reason it is rejected. */
+function readLegacyRow(at: (name: string) => unknown): RowReading {
   const description = safeTextValue(at('Description'));
   const barcode = safeTextValue(at('Barcode'));
   const brandName = safeTextValue(at('Brand'));
-  if (!description || !barcode || !brandName) return null;
+  if (!description || !barcode || !brandName) {
+    return { error: 'Description, barcode, and brand are required' };
+  }
   return {
-    barcode,
-    description,
-    apiSku: skuValue(at('API PDE')),
-    sigmaSku: skuValue(at('Sigma PDE')),
-    ch2Sku: skuValue(at('CH2 PDE')),
-    brandName,
-    manufacturerName: safeTextValue(at('Manufacturer')),
-    category: safeTextValue(at('Category')),
-    subCategory: safeTextValue(at('Sub-Category')),
-    rrp: priceValue(at('RRP $')),
-    metroPrice: priceValue(at('Metro $')),
+    warnings: [],
+    entry: {
+      barcode,
+      description,
+      apiSku: skuValue(at('API PDE')),
+      sigmaSku: skuValue(at('Sigma PDE')),
+      ch2Sku: skuValue(at('CH2 PDE')),
+      brandName,
+      manufacturerName: safeTextValue(at('Manufacturer')),
+      category: safeTextValue(at('Category')),
+      subCategory: safeTextValue(at('Sub-Category')),
+      rrp: priceValue(at('RRP $')),
+      metroPrice: priceValue(at('Metro $')),
+      baseTier: null,
+      altBarcodes: [],
+    },
   };
 }
+
+/** A supplier code in the owner layout: `0` is missing, API codes are zero-padded. */
+function ownerSku(value: unknown, pad: boolean): string | null {
+  return skuValue(normalizeSupplierCode(textValue(value), pad));
+}
+
+/** The entry an owner-layout row describes, or why it is skipped or rejected. */
+function readOwnerRow(at: (name: string) => unknown): RowReading {
+  const apiSku = ownerSku(at('API PDE'), true);
+  const sigmaSku = ownerSku(at('Sigma PDE'), false);
+  const ch2Sku = ownerSku(at('CH2 PDE'), false);
+  const tokens = parseAliasTokens(textValue(at('Aliases')));
+  if (tokens === null) return { error: 'Aliases is not a tuple of strings' };
+  const codes = new Set(
+    [textValue(at('API PDE')), apiSku, sigmaSku, ch2Sku].filter((c): c is string => c !== null),
+  );
+  const { primary, alternates } = chooseBarcodes(tokens, codes);
+  if (primary === null) return { skip: 'No barcode in Aliases; row skipped' };
+  const description = safeTextValue(at('Item Description'));
+  const brandName = safeTextValue(at('Brand'));
+  if (!description || !brandName) return { error: 'Item description and brand are required' };
+
+  const rrp = priceValue(at('Price'));
+  const tier = tierFromFlags(
+    isFlagOn(textValue(at('500-list'))),
+    isFlagOn(textValue(at('5000-list'))),
+  );
+  return {
+    warnings: rrp === null ? ['No price; stored but not listed'] : [],
+    entry: {
+      barcode: primary,
+      description,
+      apiSku,
+      sigmaSku,
+      ch2Sku,
+      brandName,
+      manufacturerName: null,
+      category: safeTextValue(at('Department Description')),
+      subCategory: safeTextValue(at('Category Description')),
+      rrp,
+      metroPrice: null,
+      baseTier: rrp === null ? null : tier,
+      altBarcodes: alternates,
+    },
+  };
+}
+
+const LEGACY_LAYOUT: Layout = { required: REQUIRED_HEADERS, read: readLegacyRow };
+const OWNER_LAYOUT: Layout = {
+  required: ['Item Description', 'Brand', 'Aliases'],
+  read: readOwnerRow,
+};
 
 interface ExistingEntry extends MasterCatalogueSeedEntry {
   retired: boolean;
@@ -297,6 +451,8 @@ interface ExistingEntryRow {
   sub_category: string | null;
   rrp: number | string | null;
   metro_price: number | string | null;
+  base_tier: number | null;
+  alt_barcodes: string[];
   retired: boolean;
 }
 
@@ -307,7 +463,8 @@ function numberOrNull(value: number | string | null): number | null {
 async function loadExistingEntries(client: MigrationClient): Promise<ExistingEntry[]> {
   const result = await client.query(
     `SELECT barcode, description, api_sku, sigma_sku, ch2_sku, brand_name, manufacturer_name,
-            category, sub_category, rrp, metro_price, retired_at IS NOT NULL AS retired
+            category, sub_category, rrp, metro_price, base_tier, alt_barcodes,
+            retired_at IS NOT NULL AS retired
      FROM master_catalogue_entries`,
   );
   return (result.rows as ExistingEntryRow[]).map((row) => ({
@@ -322,6 +479,8 @@ async function loadExistingEntries(client: MigrationClient): Promise<ExistingEnt
     subCategory: row.sub_category,
     rrp: numberOrNull(row.rrp),
     metroPrice: numberOrNull(row.metro_price),
+    baseTier: numberOrNull(row.base_tier),
+    altBarcodes: row.alt_barcodes,
     retired: row.retired,
   }));
 }
@@ -330,6 +489,7 @@ function entryMatches(existing: MasterCatalogueSeedEntry, expected: MasterCatalo
   return (
     existing.description === expected.description &&
     existing.brandName === expected.brandName &&
+    existing.altBarcodes.join(',') === expected.altBarcodes.join(',') &&
     OPTIONAL_FIELDS.every((field) => existing[field] === expected[field])
   );
 }
@@ -380,6 +540,11 @@ function assertCanonicalBarcodes(existing: ExistingEntry[]): void {
   }
 }
 
+function countTiers(entries: MasterCatalogueSeedEntry[]): BaseTierCounts {
+  const count = (tier: number | null) => entries.filter((e) => e.baseTier === tier).length;
+  return { free: count(1), starter: count(2), professional: count(3), unlisted: count(null) };
+}
+
 function planSeed(parsed: MasterCatalogueParseResult, existing: ExistingEntry[]): SeedPlan {
   assertCanonicalBarcodes(existing);
   const workbookBarcodes = new Set(parsed.entries.map((entry) => entry.barcode));
@@ -398,6 +563,8 @@ function planSeed(parsed: MasterCatalogueParseResult, existing: ExistingEntry[])
     skippedBlankRows: parsed.skipped,
     errorCount: parsed.errors.length,
     errors: [...parsed.errors],
+    warnings: [...parsed.warnings],
+    tierCounts: countTiers(parsed.entries),
     retiredBarcodes,
     blankedEntries: 0,
     blankedFields: {},
@@ -470,13 +637,15 @@ function assertWithinThresholds(
 const UPSERT_SQL = `
   INSERT INTO master_catalogue_entries
     (barcode, description, api_sku, sigma_sku, ch2_sku, brand_name, manufacturer_name,
-     category, sub_category, rrp, metro_price, retired_at, updated_at)
+     category, sub_category, rrp, metro_price, base_tier, alt_barcodes, retired_at, updated_at)
   SELECT e.barcode, e.description, e."apiSku", e."sigmaSku", e."ch2Sku", e."brandName",
-         e."manufacturerName", e.category, e."subCategory", e.rrp, e."metroPrice", NULL, NOW()
+         e."manufacturerName", e.category, e."subCategory", e.rrp, e."metroPrice", e."baseTier",
+         ARRAY(SELECT jsonb_array_elements_text(e."altBarcodes")), NULL, NOW()
   FROM jsonb_to_recordset($1::jsonb) AS e(
     barcode text, description text, "apiSku" text, "sigmaSku" text, "ch2Sku" text,
     "brandName" text, "manufacturerName" text, category text, "subCategory" text,
-    rrp double precision, "metroPrice" double precision
+    rrp double precision, "metroPrice" double precision, "baseTier" smallint,
+    "altBarcodes" jsonb
   )
   ON CONFLICT (barcode) DO UPDATE SET
     description = EXCLUDED.description,
@@ -489,6 +658,8 @@ const UPSERT_SQL = `
     sub_category = EXCLUDED.sub_category,
     rrp = EXCLUDED.rrp,
     metro_price = EXCLUDED.metro_price,
+    base_tier = EXCLUDED.base_tier,
+    alt_barcodes = EXCLUDED.alt_barcodes,
     retired_at = NULL,
     updated_at = NOW()`;
 
@@ -515,7 +686,7 @@ async function applySeed(
   if (result.retiredBarcodes.length > 0) {
     await client.query(
       `UPDATE master_catalogue_entries
-       SET retired_at = $1::timestamptz, updated_at = NOW()
+       SET retired_at = $1::timestamptz, base_tier = NULL, updated_at = NOW()
        WHERE retired_at IS NULL
          AND barcode IN (SELECT jsonb_array_elements_text($2::jsonb))`,
       [seededAt, JSON.stringify(result.retiredBarcodes)],

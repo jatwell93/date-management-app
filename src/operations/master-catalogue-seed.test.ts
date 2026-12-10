@@ -23,6 +23,7 @@ import {
   BlankingThresholdExceeded,
   CatalogueSeedValidationError,
   normalizeMasterCatalogueRows,
+  normalizeMasterCatalogueSheets,
   resolveRetirementThreshold,
   RetirementThresholdExceeded,
   seedMasterCatalogue,
@@ -68,6 +69,8 @@ test('parses and normalizes the checked-in 100-row catalogue sample', async () =
     subCategory: 'SUN BLOCK 50+',
     rrp: 19.99,
     metroPrice: 19.49,
+    baseTier: null,
+    altBarcodes: [],
   });
 });
 
@@ -92,6 +95,8 @@ test('counts blank and malformed catalogue rows without inventing values', () =>
       subCategory: null,
       rrp: null,
       metroPrice: null,
+      baseTier: null,
+      altBarcodes: [],
     },
   ]);
   assert.equal(normalized.skipped, 1);
@@ -120,6 +125,7 @@ test('fails once on the header when a required column is missing', () => {
     entries: [],
     skipped: 0,
     errors: [{ row: 1, message: 'Header row is missing required column(s): Barcode' }],
+    warnings: [],
   });
 });
 
@@ -557,4 +563,346 @@ test('counts only stored values lost, not new entries or values that were alread
   assert.equal(result.inserted, 1);
   assert.equal(result.blankedEntries, 0);
   assert.deepEqual(result.blankedFields, {});
+});
+
+// ===========================================================================
+// The owner's workbook layout (add-base-sku-list, task 2.1)
+// ===========================================================================
+
+const OWNER_HEADER = [
+  'API PDE',
+  'Sigma PDE',
+  'CH2 PDE',
+  'Item Description',
+  'Department Description',
+  'Category Description',
+  'Brand',
+  'Price',
+  'Aliases',
+  '500-list',
+  '5000-list',
+];
+
+function barcodeFor(n: number): string {
+  return `93${String(n).padStart(11, '0')}`;
+}
+
+interface OwnerRowOptions {
+  api?: unknown;
+  sigma?: unknown;
+  aliases?: string;
+  price?: unknown;
+  brand?: string;
+  list500?: number;
+  list5000?: number;
+}
+
+function ownerRow(n: number, o: OwnerRowOptions = {}): unknown[] {
+  return [
+    o.api ?? 100000 + n,
+    o.sigma ?? 20000000 + n,
+    null,
+    `Item ${n}`,
+    'SUN CARE',
+    'SUNSCREEN',
+    o.brand ?? 'Brand',
+    o.price === undefined ? 10 : o.price,
+    o.aliases ?? `('${100000 + n}', '${barcodeFor(n)}')`,
+    o.list500 ?? 0,
+    o.list5000 ?? 0,
+  ];
+}
+
+function ownerWorkbook(...dataRows: unknown[][]): MasterCatalogueParseResult {
+  return normalizeMasterCatalogueRows([OWNER_HEADER, ...dataRows]);
+}
+
+test('derives the base tier from the 500-list and 5000-list flags', () => {
+  const parsed = ownerWorkbook(
+    ownerRow(1, { list500: 1, list5000: 1 }),
+    ownerRow(2, { list5000: 1 }),
+    ownerRow(3),
+  );
+
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(
+    parsed.entries.map((e) => e.baseTier),
+    [1, 2, 3],
+  );
+});
+
+test('a missing flag column reads as 0 and lists the row at the top tier', () => {
+  const parsed = normalizeMasterCatalogueRows([
+    ['Item Description', 'Department Description', 'Brand', 'Price', 'Aliases'],
+    ['Item 1', 'SUN CARE', 'Brand', 5, `('${barcodeFor(1)}',)`],
+  ]);
+
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.entries[0].baseTier, 3);
+});
+
+test('maps the owner columns onto catalogue fields', () => {
+  const parsed = ownerWorkbook(ownerRow(1, { list500: 1 }));
+
+  assert.deepEqual(parsed.entries[0], {
+    barcode: barcodeFor(1),
+    description: 'Item 1',
+    apiSku: '100001',
+    sigmaSku: '20000001',
+    ch2Sku: null,
+    brandName: 'Brand',
+    manufacturerName: null,
+    category: 'SUN CARE',
+    subCategory: 'SUNSCREEN',
+    rrp: 10,
+    metroPrice: null,
+    baseTier: 1,
+    altBarcodes: [],
+  });
+});
+
+test('zero-pads short numeric API codes and treats a 0 supplier code as missing', () => {
+  const parsed = ownerWorkbook(
+    ownerRow(1, { api: 17596, sigma: 0 }),
+    ownerRow(2, { api: '1234567', sigma: '0' }),
+    ownerRow(3, { api: 0 }),
+  );
+
+  assert.deepEqual(
+    parsed.entries.map((e) => [e.apiSku, e.sigmaSku]),
+    [
+      ['017596', null],
+      ['1234567', null],
+      [null, '20000003'],
+    ],
+  );
+});
+
+test('parses aliases as a tuple, picks the primary barcode and keeps the rest', () => {
+  const parsed = ownerWorkbook(
+    // The 14-digit code comes first, but a 13-digit one wins.
+    ownerRow(1, { aliases: "('192418', '12345678901234', '9300000000011', '012345678905')" }),
+    // No 13-digit token: the first of the 12-, 14- and 8-digit ones.
+    ownerRow(2, { aliases: "('192419', '12345678', '098765432109')" }),
+    // The Sigma code is eight digits but is a code, not a barcode.
+    ownerRow(3, { sigma: 20000003, aliases: "('20000003', '9300000000033')" }),
+  );
+
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(
+    parsed.entries.map((e) => [e.barcode, e.altBarcodes]),
+    [
+      ['9300000000011', ['12345678901234', '012345678905']],
+      ['12345678', ['098765432109']],
+      ['9300000000033', []],
+    ],
+  );
+});
+
+test('rejects an Aliases cell that is not a tuple of strings, without evaluating it', () => {
+  const parsed = ownerWorkbook(ownerRow(1, { aliases: "__import__('os').system('x')" }));
+
+  assert.deepEqual(parsed.entries, []);
+  assert.deepEqual(parsed.errors, [{ row: 2, message: 'Aliases is not a tuple of strings' }]);
+});
+
+test('skips a row with no barcode and stores a row with no price as unlisted, with warnings', () => {
+  const parsed = ownerWorkbook(
+    ownerRow(1),
+    ownerRow(2, { aliases: "('100002',)" }),
+    ownerRow(3, { price: '', list500: 1 }),
+  );
+
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(
+    parsed.entries.map((e) => [e.description, e.baseTier, e.rrp]),
+    [
+      ['Item 1', 3, 10],
+      ['Item 3', null, null],
+    ],
+  );
+  assert.deepEqual(parsed.warnings, [
+    { row: 3, message: 'No barcode in Aliases; row skipped' },
+    { row: 4, message: 'No price; stored but not listed' },
+  ]);
+});
+
+test('reports a missing brand as a row error', () => {
+  const parsed = ownerWorkbook(ownerRow(1, { brand: '' }));
+
+  assert.deepEqual(parsed.errors, [{ row: 2, message: 'Item description and brand are required' }]);
+});
+
+test('refuses a barcode shared by two rows, primary or alternate, across workbooks', () => {
+  const shared = barcodeFor(1);
+  const parsed = normalizeMasterCatalogueSheets([
+    { name: 'fos.xlsx', rows: [OWNER_HEADER, ownerRow(1)] },
+    {
+      name: 'ethicals.xlsx',
+      rows: [
+        OWNER_HEADER,
+        ownerRow(2, { aliases: `('100002', '${barcodeFor(2)}', '${shared}')` }),
+        ownerRow(3, { aliases: `('100003', '${shared}')` }),
+      ],
+    },
+  ]);
+
+  assert.equal(parsed.entries.length, 1);
+  const message = `Duplicate barcode ${shared}; first seen on fos.xlsx row 2`;
+  assert.deepEqual(parsed.errors, [
+    { row: 2, file: 'ethicals.xlsx', message },
+    { row: 3, file: 'ethicals.xlsx', message },
+  ]);
+});
+
+test('reads each workbook in its own layout when several are given', () => {
+  const parsed = normalizeMasterCatalogueSheets([
+    { name: 'owner.xlsx', rows: [OWNER_HEADER, ownerRow(1)] },
+    { name: 'legacy.xlsx', rows: [HEADER, product(2)] },
+  ]);
+
+  assert.deepEqual(parsed.errors, []);
+  assert.deepEqual(
+    parsed.entries.map((e) => [e.barcode, e.baseTier]),
+    [
+      [barcodeFor(1), 3],
+      ['9300000000002', null],
+    ],
+  );
+});
+
+test('refuses a Free list over 500 and a Free plus Starter list over 5,000', () => {
+  const overFree = ownerWorkbook(
+    ...Array.from({ length: 501 }, (_, i) => ownerRow(i + 1, { list500: 1 })),
+  );
+  assert.deepEqual(overFree.errors, [
+    { row: 1, message: 'The Free list has 501 entries; the cap is 500' },
+  ]);
+
+  const overStarter = ownerWorkbook(
+    ...Array.from({ length: 5001 }, (_, i) =>
+      ownerRow(i + 1, i < 100 ? { list500: 1 } : { list5000: 1 }),
+    ),
+  );
+  assert.deepEqual(overStarter.errors, [
+    { row: 1, message: 'The Free and Starter list has 5001 entries; the cap is 5000' },
+  ]);
+
+  const atCap = ownerWorkbook(
+    ...Array.from({ length: 500 }, (_, i) => ownerRow(i + 1, { list500: 1 })),
+  );
+  assert.deepEqual(atCap.errors, []);
+});
+
+test('the legacy layout still parses, and a legacy workbook publishes unchanged', async () => {
+  const parsed = workbook(product(1), product(2));
+  assert.deepEqual(parsed.warnings, []);
+  assert.deepEqual(
+    parsed.entries.map((e) => [e.baseTier, e.altBarcodes]),
+    [
+      [null, []],
+      [null, []],
+    ],
+  );
+
+  await seedMasterCatalogue(client, parsed, OPTIONS);
+  const again = await seedMasterCatalogue(client, parsed, OPTIONS);
+  assert.equal(again.unchanged, 2);
+  assert.deepEqual(again.tierCounts, { free: 0, starter: 0, professional: 0, unlisted: 2 });
+});
+
+test('stores tier and alternate barcodes, and a rerun is unchanged', async () => {
+  const parsed = ownerWorkbook(
+    ownerRow(1, {
+      list500: 1,
+      aliases: `('100001', '${barcodeFor(1)}', '12345678901234')`,
+    }),
+    ownerRow(2, { list5000: 1 }),
+  );
+
+  const first = await seedMasterCatalogue(client, parsed, OPTIONS);
+  assert.equal(first.inserted, 2);
+  assert.deepEqual(first.tierCounts, { free: 1, starter: 1, professional: 0, unlisted: 0 });
+  assert.deepEqual(
+    await rows(
+      `SELECT barcode, base_tier, alt_barcodes FROM master_catalogue_entries ORDER BY barcode`,
+    ),
+    [
+      { barcode: barcodeFor(1), base_tier: 1, alt_barcodes: ['12345678901234'] },
+      { barcode: barcodeFor(2), base_tier: 2, alt_barcodes: [] },
+    ],
+  );
+
+  const second = await seedMasterCatalogue(client, parsed, OPTIONS);
+  assert.equal(second.unchanged, 2);
+});
+
+test('a tier change or a new alternate barcode counts as an update', async () => {
+  await seedMasterCatalogue(client, ownerWorkbook(ownerRow(1, { list5000: 1 })), OPTIONS);
+
+  const result = await seedMasterCatalogue(
+    client,
+    ownerWorkbook(
+      ownerRow(1, { list500: 1, aliases: `('100001', '${barcodeFor(1)}', '12345678')` }),
+    ),
+    OPTIONS,
+  );
+
+  assert.equal(result.updated, 1);
+  assert.deepEqual(await rows(`SELECT base_tier, alt_barcodes FROM master_catalogue_entries`), [
+    { base_tier: 1, alt_barcodes: ['12345678'] },
+  ]);
+});
+
+test('retiring an entry clears its tier, and reinstating restores the workbook tier', async () => {
+  const of = (count: number) =>
+    ownerWorkbook(...Array.from({ length: count }, (_, i) => ownerRow(i + 1, { list5000: 1 })));
+  await seedMasterCatalogue(client, of(20), OPTIONS);
+
+  await seedMasterCatalogue(client, of(19), { ...OPTIONS, retirementThreshold: 0.1 });
+  const last = `SELECT base_tier, retired_at IS NOT NULL AS retired FROM master_catalogue_entries
+                WHERE barcode = '${barcodeFor(20)}'`;
+  assert.deepEqual(await rows(last), [{ base_tier: null, retired: true }]);
+
+  await seedMasterCatalogue(client, of(20), OPTIONS);
+  assert.deepEqual(await rows(last), [{ base_tier: 2, retired: false }]);
+});
+
+test('a dry run prints per-tier counts and the gap warnings and writes nothing', async () => {
+  const parsed = ownerWorkbook(
+    ownerRow(1, { list500: 1 }),
+    ownerRow(2, { list5000: 1 }),
+    ownerRow(3),
+    ownerRow(4, { price: '' }),
+    ownerRow(5, { aliases: '()' }),
+  );
+
+  const result = await seedMasterCatalogue(client, parsed, { ...OPTIONS, dryRun: true });
+
+  assert.equal(result.inserted, 4);
+  assert.deepEqual(result.tierCounts, { free: 1, starter: 1, professional: 1, unlisted: 1 });
+  assert.deepEqual(result.warnings, [
+    { row: 5, message: 'No price; stored but not listed' },
+    { row: 6, message: 'No barcode in Aliases; row skipped' },
+  ]);
+  assert.deepEqual(await counts(), { entries: 0, active: 0, runs: 0 });
+});
+
+test('the blank guard refuses a publish that would drop every stored tier', async () => {
+  const tens = (extra: OwnerRowOptions) =>
+    ownerWorkbook(...Array.from({ length: 10 }, (_, i) => ownerRow(i + 1, extra)));
+  await seedMasterCatalogue(client, tens({ list500: 1 }), OPTIONS);
+
+  // Every price is gone, so every row would lose its tier along with its price.
+  await assert.rejects(
+    () => seedMasterCatalogue(client, tens({ price: '', list500: 1 }), OPTIONS),
+    (error: unknown) => {
+      assert.ok(error instanceof BlankingThresholdExceeded);
+      assert.deepEqual(error.blankedFields, { rrp: 10, baseTier: 10 });
+      return true;
+    },
+  );
+  assert.deepEqual(await rows(`SELECT DISTINCT base_tier FROM master_catalogue_entries`), [
+    { base_tier: 1 },
+  ]);
 });
