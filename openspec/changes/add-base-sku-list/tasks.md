@@ -2,28 +2,29 @@
 
 Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the app working. Tasks marked `(owner)` need a protected path, production access, a vendor console or data only the owner has; an edit to a protected path goes on its own pull request from the default branch, never on the factory's. Run `npm run test:db`, `npm run test:operations` and `(cd workers && npm run typecheck)` for the packages a task touches. Every new tenant-data query gets a tenant-isolation test (seed a second organization's rows and assert they never appear), mutation-verified by removing the `organization_id` predicate.
 
-## 1. Schema and production readiness
+Task numbers are stable ids that the tickets and blocking links refer to. The file order is the build order, because the factory takes the first unchecked task and stops at an `(owner)` task. Owner tasks therefore sit only where they block later work (1.2), or last.
 
-- [ ] 1.1 (owner) Migration `0021_add_base_sku_list` (`.up.sql` and `.down.sql`) (#816): adds `master_catalogue_entries.base_tier` (smallint, CHECK 1-3, partial index on active listed rows) and `alt_barcodes` (`text[] NOT NULL DEFAULT '{}'`, GIN index), `products.catalogue_entry_id` (FK, `ON DELETE SET NULL`), `base_list_cost_price`, `base_list_retail_price` and `locked_over_plan`, and `organizations.base_list_supplier` (CHECK `API`/`SIGMA`/`CH2`), `base_list_margin_pct` (smallint, CHECK 0-90) and `base_list_adopted_at`. No cost column on the catalogue: cost is estimated per store. `products.retail_price` already exists from `0003` and is neither added nor dropped. Update `manifest.json`, `catalog-fingerprint.json`, the prod-schema artifact, the three id lists and the pglite harness schema. This is on `database/migrations/**`, so it goes on its own PR from the default branch.
+## Schema
+
+- [x] 1.1 (owner) Migration `0021_add_base_sku_list` (`.up.sql` and `.down.sql`) (#816): adds `master_catalogue_entries.base_tier` (smallint, CHECK 1-3, partial index on active listed rows) and `alt_barcodes` (`text[] NOT NULL DEFAULT '{}'`, GIN index), `products.catalogue_entry_id` (FK, `ON DELETE SET NULL`), `base_list_cost_price`, `base_list_retail_price` and `locked_over_plan`, and `organizations.base_list_supplier` (CHECK `API`/`SIGMA`/`CH2`), `base_list_margin_pct` (smallint, CHECK 0-90) and `base_list_adopted_at`. No cost column on the catalogue: cost is estimated per store. `products.retail_price` already exists from `0003` and is neither added nor dropped. Update `manifest.json`, `catalog-fingerprint.json`, the prod-schema artifact, the three id lists and the pglite harness schema. This is on `database/migrations/**`, so it goes on its own PR from the default branch.
       Demo: the migration applies and rolls back cleanly on a scratch database.
       Acceptance: `npm run test:migrations` and `npm run test:db` pass; a pglite test shows the down migration restores the prior columns and leaves `retail_price` intact.
-- [ ] 1.2 (owner) Apply `0021` to production following `docs/migrations-deploy-runbook.md`, before any Worker task merges (#817): the Worker auto-deploys on merge to the default branch and its new routes read these columns.
-      Blocked by: 1.1.
-      Demo: the production schema shows the new columns and `0021` is recorded as applied.
-      Acceptance: the runbook's post-apply verification passes and the migrations canary stays green.
 
-## 2. The owner's sheet
+## The seeder
 
 - [ ] 2.1 Seeder reads the owner's workbooks (#818): extend `src/operations/master-catalogue-seed.ts`, its CLI and tests to read the owner's format as it is (design decision 2): several workbook paths in one run, first sheet only, layout chosen by a `Department Description` header. Map `Item Description`, `Department Description`, `Category Description`, `Price` (RRP), `Brand` and the three PDE columns; derive `base_tier` from the `500-list`/`5000-list` flags (a missing column reads as 0). Zero-pad numeric API codes shorter than 6 digits, treat a `0` supplier code as missing, parse `Aliases` as a tuple of strings without `eval`, and pick the primary barcode (first 13-digit, else 12/14/8-digit) with the rest in `alt_barcodes`. Refuse on a barcode shared by two rows and on any tier cap breach (Free 500, Free+Starter 5,000, listed 50,000). Warn with row numbers on a row with no barcode (skipped) or no price (stored, not listed). Retiring an entry clears its tier. The dry run prints per-tier counts. Add small synthetic fixtures only (never real data: the repo is public) and document the format and the quarterly refresh in `docs/csv-upload-format.md` or a sibling doc. Enrichment also matches `alt_barcodes` (brand-supplier-mapping delta).
       Blocked by: 1.1.
       Demo: a dry run on a synthetic owner-format fixture prints added, changed and retired counts plus per-tier counts and the gap warnings, and a legacy workbook still publishes unchanged.
       Acceptance: `npm run test:operations` passes with cases for tier derivation, a Starter cap breach, a shared barcode, a padded API code, a `0` Sigma code, alias parsing and primary choice, the no-barcode and no-price warnings, retirement clearing tier, the legacy layout and the blank guard; a Worker test shows enrichment matching an alternate barcode.
-- [ ] 2.2 (owner) Ready the real workbooks (#819): in the fos and ethicals workbooks kept in the git-ignored `supplier-doc-examples/`, add a `5000-list` column of 1s to the ethicals workbook. Trim Free plus Starter to 5,000 or fewer (5,108 today, counting every 500-list row as Starter). Resolve the 8 barcodes shared between rows. Fill what you can of the gaps: 387 missing prices, 89 missing brands, 8 missing departments, 103 missing categories and 87 rows with no barcode. Delete the stale `Sheet2`. Only the owner has this data.
-      Blocked by: 2.1.
-      Demo: a dry run of both workbooks against a scratch database reports no errors, and the remaining warnings are ones you accept.
-      Acceptance: the dry run shows Free ≤ 500 and Free + Starter ≤ 5,000, with no shared-barcode error.
 
-## 3. Adopt the base list
+## Production schema (owner, gates every Worker task)
+
+- [ ] 1.2 (owner) Apply `0021` to production following `docs/migrations-deploy-runbook.md`, before any Worker task merges (#817): the Worker auto-deploys on merge to the default branch and its new routes read these columns.
+      Blocked by: 1.1.
+      Demo: the production schema shows the new columns and `0021` is recorded as applied.
+      Acceptance: the runbook's post-apply verification passes and the migrations canary stays green.
+
+## Adopt the base list
 
 - [ ] 3.1 A store adopts the base list (#820): Worker routes `POST /api/base-list/adopt` and `GET /api/base-list/status`, admin and manager only, with the organization and tier from the session. The request takes a supplier and a target margin (whole percent 0 to 90, default 35); cost is `round(rrp * (1 - margin/100), 2)` and the margin is recorded on the organization. One set-based `INSERT ... SELECT` ordered by tier then id, excluding entries whose primary or alternate barcode or chosen SKU the store already holds, with brand creation (`source = 'REFERENCE'`) and linking, skip and limit counts, an idempotent re-run, refusal when the supplier differs from the recorded one, and refusal when over plan. Route wiring in `workers/src/index-minimal.ts`; shared types in `shared/`.
       Blocked by: 1.2.
@@ -34,7 +35,7 @@ Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the
       Demo: a new organization chooses the base list and lands on a populated products page; choosing upload opens the existing flow.
       Acceptance: `npm run test:frontend:diff` passes with component tests for both branches and the error and over-plan states; `npm run lint` is clean.
 
-## 4. Grow and refresh
+## Grow and refresh
 
 - [ ] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a products-page button. It uses the recorded supplier and margin, works for stores that began with their own list, and records the supplier and margin when none is set.
       Blocked by: 3.1.
@@ -45,7 +46,7 @@ Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the
       Demo: after a seeder refresh that raises one RRP, the banner reports one change, sync updates an untouched product's retail and estimated cost and skips an edited one.
       Acceptance: pglite tests cover an untouched price following the list, a margin change re-estimating untouched costs, an edited price kept, a retired entry left alone, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the banner.
 
-## 5. Downgrade freeze
+## Downgrade freeze
 
 - [ ] 5.1 Lock reconcile (#824): a function (design decision 5) called from the tier-change path in `workers/src/stripe/stripe-persistence.ts`, after adopt, top-up and sync, and lazily from `GET /api/base-list/status`. Own products are never locked, and locks clear when under the limit.
       Blocked by: 3.1.
@@ -56,19 +57,23 @@ Tasks are tracer-bullet slices: each lands its own tests and docs and leaves the
       Demo: a locked product cannot be found when adding an expiry, but its existing expiries are still listed.
       Acceptance: a pglite or handler test per read path (mutation-verified by removing the lock predicate), a test that expiries on locked products stay visible, and a banner component test under `npm run test:frontend:diff`.
 
-## 6. Store-area starter set
+## Store-area starter set
 
 - [ ] 6.1 Store-area starter set (#826): Worker routes `GET /api/store-areas/department-templates` (departments within the tier allowance, with counts) and `POST /api/store-areas/from-templates` (creates top-level departments, trims names, rejects blank and over-long names, skips case-insensitive duplicates, returns created and skipped lists), plus an editable checklist dialog on the store-areas page. Admin and manager only.
       Blocked by: 1.2.
       Demo: renaming "Cold and flu" and confirming creates it as a department, a bay is then added with the existing bay form, and confirming again skips it.
       Acceptance: pglite tests cover the tier-scoped list, duplicate skipping ignoring case and whitespace, a repeated confirm being a no-op, team-member refusal, and tenant isolation (mutation-verified), with `parent_id` NULL on every created row; `npm run test:frontend:diff` passes for rename, untick, add and skipped-name reporting.
 
-## 7. Docs, rehearsal and launch
+## Docs, owner data, rehearsal and launch
 
 - [ ] 7.1 Owner runbook (#827): document the quarterly refresh (sheet edit, dry run, reading the diff, live run, the production-confirmation guard) in `docs/`, linked from the sheet-format doc.
       Blocked by: 2.1, 3.2.
       Demo: the documented commands run as written against the sample workbook on a scratch database.
       Acceptance: a reviewer follows the runbook end to end without a gap; `npm run lint` is clean.
+- [ ] 2.2 (owner) Ready the real workbooks (#819): in the fos and ethicals workbooks kept in the git-ignored `supplier-doc-examples/`, add a `5000-list` column of 1s to the ethicals workbook. Trim Free plus Starter to 5,000 or fewer (5,108 today, counting every 500-list row as Starter). Resolve the 8 barcodes shared between rows. Fill what you can of the gaps: 387 missing prices, 89 missing brands, 8 missing departments, 103 missing categories and 87 rows with no barcode. Delete the stale `Sheet2`. Only the owner has this data.
+      Blocked by: 2.1.
+      Demo: a dry run of both workbooks against a scratch database reports no errors, and the remaining warnings are ones you accept.
+      Acceptance: the dry run shows Free ≤ 500 and Free + Starter ≤ 5,000, with no shared-barcode error.
 - [ ] 7.2 (owner) Store-staff user doc with screenshots (#828): the first-run choice, supplier picker, over-plan banner and store-area starter set, written and captured by the owner.
       Blocked by: 3.2, 6.1.
       Demo: the doc shows each screen as shipped.
