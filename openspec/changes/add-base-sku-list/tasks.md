@@ -19,7 +19,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
 
 ## Production schema (owner, gates every Worker task)
 
-- [ ] 1.2 (owner) Apply `0021` to production following `docs/migrations-deploy-runbook.md`, before any Worker task merges (#817): the Worker auto-deploys on merge to the default branch and its new routes read these columns.
+- [x] 1.2 (owner) Apply `0021` to production following `docs/migrations-deploy-runbook.md`, before any Worker task merges (#817): the Worker auto-deploys on merge to the default branch and its new routes read these columns.
       Blocked by: 1.1.
       Demo: the production schema shows the new columns and `0021` is recorded as applied.
       Acceptance: the runbook's post-apply verification passes and the migrations canary stays green.
