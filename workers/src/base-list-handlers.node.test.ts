@@ -156,20 +156,6 @@ describe('POST /api/base-list/adopt', () => {
     });
   });
 
-  it('refuses a team member without writing', async () => {
-    const adoptBaseList = vi.fn();
-
-    const response = await send(
-      'POST',
-      '/api/base-list/adopt',
-      database({ adoptBaseList }, { role: 'team_member' }),
-      { supplier: 'SIGMA' },
-    );
-
-    expect(response?.status).toBe(403);
-    expect(adoptBaseList).not.toHaveBeenCalled();
-  });
-
   it('lets a manager adopt', async () => {
     const adoptBaseList = vi.fn().mockResolvedValue(success);
 
@@ -282,16 +268,23 @@ describe('GET /api/base-list/status', () => {
     expect(await response?.json()).toMatchObject({ overPlan: false });
   });
 
-  it('refuses a team member', async () => {
-    const getBaseListState = vi.fn();
+  it.each([
+    ['GET', '/api/base-list/status', 'getBaseListState', undefined],
+    ['POST', '/api/base-list/adopt', 'adoptBaseList', { supplier: 'SIGMA' }],
+  ] as const)(
+    'refuses a team member on %s %s without touching data',
+    async (method, path, fn, body) => {
+      const spy = vi.fn();
 
-    const response = await send(
-      'GET',
-      '/api/base-list/status',
-      database({ getBaseListState }, { role: 'team_member' }),
-    );
+      const response = await send(
+        method,
+        path,
+        database({ [fn]: spy }, { role: 'team_member' }),
+        body,
+      );
 
-    expect(response?.status).toBe(403);
-    expect(getBaseListState).not.toHaveBeenCalled();
-  });
+      expect(response?.status).toBe(403);
+      expect(spy).not.toHaveBeenCalled();
+    },
+  );
 });

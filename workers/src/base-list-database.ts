@@ -115,7 +115,26 @@ export function createBaseListDatabase(sql: NeonQueryFunction<false, false>): Ba
         return { kind: 'SUPPLIER_CONFLICT', recordedSupplier: state.supplier };
       }
 
-      const rows = (await sql`
+      const rows = await insertBaseListProducts(sql, organizationId, input);
+      await linkBaseListBrands(sql, organizationId);
+
+      return {
+        kind: 'SUCCESS',
+        imported: Number(rows[0]?.imported ?? 0),
+        skippedNoSupplierSku: Number(rows[0]?.skippedNoSupplierSku ?? 0),
+        skippedLimit: Number(rows[0]?.skippedLimit ?? 0),
+      };
+    },
+  };
+}
+
+/** The single insert statement of adoptBaseList: one row of counts. */
+async function insertBaseListProducts(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+  input: AdoptBaseListWrite,
+): Promise<Array<Record<string, unknown>>> {
+  return (await sql`
         WITH allowed AS (
           SELECT e.id, e.barcode, e.description, e.brand_name, e.rrp, e.base_tier,
                  CASE ${input.supplier}::text
@@ -169,17 +188,6 @@ export function createBaseListDatabase(sql: NeonQueryFunction<false, false>): Ba
                ((SELECT COUNT(*) FROM supplied) - (SELECT COUNT(*) FROM chosen))::int
                  AS "skippedLimit"
       `) as Array<Record<string, unknown>>;
-
-      await linkBaseListBrands(sql, organizationId);
-
-      return {
-        kind: 'SUCCESS',
-        imported: Number(rows[0]?.imported ?? 0),
-        skippedNoSupplierSku: Number(rows[0]?.skippedNoSupplierSku ?? 0),
-        skippedLimit: Number(rows[0]?.skippedLimit ?? 0),
-      };
-    },
-  };
 }
 
 /**

@@ -2978,6 +2978,24 @@ async function handleGetBaseListStatus(
   return jsonResponse(status, 200, env);
 }
 
+/** The response that refuses an adoption (other supplier, over plan), or null to go ahead. */
+function adoptBaseListRefusal(
+  state: { supplier: string | null; productCount: number },
+  supplier: string,
+  skuLimit: number,
+  env: Env,
+): Response | null {
+  if (state.supplier !== null && state.supplier !== supplier) {
+    return errorResponse(
+      `This store already uses the ${state.supplier} base list; adopt with ${state.supplier}.`,
+      409,
+      env,
+    );
+  }
+  if (state.productCount > skuLimit) return overPlanResponse(skuLimit, env);
+  return null;
+}
+
 /**
  * POST /api/base-list/adopt
  *
@@ -3003,14 +3021,8 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
     const tierLevel = baseListTierLevel(tier);
     const skuLimit = resolveMaxSkus(tier, env);
     const state = await db.getBaseListState(auth.organizationId, tierLevel);
-    if (state.supplier !== null && state.supplier !== supplier) {
-      return errorResponse(
-        `This store already uses the ${state.supplier} base list; adopt with ${state.supplier}.`,
-        409,
-        env,
-      );
-    }
-    if (state.productCount > skuLimit) return overPlanResponse(skuLimit, env);
+    const refusal = adoptBaseListRefusal(state, supplier, skuLimit, env);
+    if (refusal) return refusal;
 
     const outcome = await db.adoptBaseList(auth.organizationId, {
       supplier,
