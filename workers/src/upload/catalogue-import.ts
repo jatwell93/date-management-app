@@ -216,6 +216,16 @@ export async function enrichImportedProductsSafely(
         FROM product_input pi
         JOIN master_catalogue_entries m ON BTRIM(m.barcode) = BTRIM(pi.barcode)
           AND m.retired_at IS NULL
+      ), alt_barcode_candidates AS (
+        SELECT pi."rowNumber", pi.product_id,
+               COUNT(DISTINCT m.id)::int AS match_count,
+               MIN(m.id)::int AS entry_id
+        FROM product_input pi
+        JOIN master_catalogue_entries m
+          ON m.alt_barcodes @> ARRAY[BTRIM(pi.barcode)]::text[]
+          AND m.retired_at IS NULL
+        WHERE BTRIM(pi.barcode) <> ''
+        GROUP BY pi."rowNumber", pi.product_id
       ), sku_candidates AS (
         SELECT pi."rowNumber", pi.product_id,
                COUNT(DISTINCT m.id)::int AS match_count,
@@ -231,10 +241,13 @@ export async function enrichImportedProductsSafely(
       ), resolved AS (
         SELECT pi."rowNumber", pi.product_id, pi.barcode,
                COALESCE(bm.entry_id,
+                 CASE WHEN ac.match_count = 1 THEN ac.entry_id END,
                  CASE WHEN sc.match_count = 1 THEN sc.entry_id END) AS entry_id
         FROM product_input pi
         LEFT JOIN barcode_matches bm
           ON bm."rowNumber" = pi."rowNumber" AND bm.product_id = pi.product_id
+        LEFT JOIN alt_barcode_candidates ac
+          ON ac."rowNumber" = pi."rowNumber" AND ac.product_id = pi.product_id
         LEFT JOIN sku_candidates sc
           ON sc."rowNumber" = pi."rowNumber" AND sc.product_id = pi.product_id
       ), matched AS (
