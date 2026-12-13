@@ -39,7 +39,6 @@ forbidden_commands:
   - doppler
 
 review_bots:
-  - sentry
   - codescene-delta-analysis
   - copilot-pull-request-reviewer
   - github-actions
@@ -67,8 +66,6 @@ timeout_minutes: 80
 hooks:
   chain:
     - scripts/pre-commit-secrets.sh
-# Sentry comments only on findings; its Seer check ends on every PR, so count that as its review.
 review_bot_checks:
-  sentry: Seer Code Review
   # OCR reports through its check on every PR (the reusable workflow's job name).
   github-actions: ocr / OCR review
