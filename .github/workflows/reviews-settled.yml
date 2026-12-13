@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   settle:
-    uses: jatwell93/software-factory/.github/workflows/reviews-settled.yml@affc933e5127a0a549c037818161e20647146dbf
+    uses: jatwell93/software-factory/.github/workflows/reviews-settled.yml@b622723c8a2346fb3ef20187d9659f23485c4b77
     with:
-      factory_ref: affc933e5127a0a549c037818161e20647146dbf
+      factory_ref: b622723c8a2346fb3ef20187d9659f23485c4b77
       pr: ${{ inputs.pr }}
