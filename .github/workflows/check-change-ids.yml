@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   change-ids:
-    uses: jatwell93/software-factory/.github/workflows/check-change-ids.yml@6f2c39b4be3aa14f4fa7d87af5be1dad7b2f7883
+    uses: jatwell93/software-factory/.github/workflows/check-change-ids.yml@92830c2b138d9151f7e431f97d8af19249d719fc
     with:
-      factory_ref: 6f2c39b4be3aa14f4fa7d87af5be1dad7b2f7883
+      factory_ref: 92830c2b138d9151f7e431f97d8af19249d719fc
       pr: ${{ inputs.pr }}
