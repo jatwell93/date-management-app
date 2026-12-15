@@ -222,7 +222,9 @@ export async function enrichImportedProductsSafely(
                MIN(m.id)::int AS entry_id
         FROM product_input pi
         JOIN master_catalogue_entries m
-          ON m.alt_barcodes @> ARRAY[BTRIM(pi.barcode)]::text[]
+          -- alt_barcodes are stored trimmed, so only the input side is BTRIM'd; this
+          -- keeps the containment test index-friendly.
+          ON m.alt_barcodes @>ARRAY[BTRIM(pi.barcode)]::text[]
           AND m.retired_at IS NULL
         WHERE BTRIM(pi.barcode) <> ''
         GROUP BY pi."rowNumber", pi.product_id
@@ -239,6 +241,8 @@ export async function enrichImportedProductsSafely(
         WHERE BTRIM(pi.sku) <> ''
         GROUP BY pi."rowNumber", pi.product_id
       ), resolved AS (
+        -- Precedence: exact primary barcode, then a unique alt-barcode match, then a
+        -- unique SKU match. Fuzzy candidates only count when unambiguous (match_count = 1).
         SELECT pi."rowNumber", pi.product_id, pi.barcode,
                COALESCE(bm.entry_id,
                  CASE WHEN ac.match_count = 1 THEN ac.entry_id END,
