@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   ocr:
-    uses: jatwell93/software-factory/.github/workflows/ocr-review.yml@442721a8a9770b6d7db8f4692f630d6813440bf7
+    uses: jatwell93/software-factory/.github/workflows/ocr-review.yml@a6635112df18c1b3fe239fecfbd913e6e42b03cb
     secrets:
       OCR_LLM_URL: ${{ secrets.OCR_LLM_URL }}
       OCR_LLM_AUTH_TOKEN: ${{ secrets.OCR_LLM_AUTH_TOKEN }}
