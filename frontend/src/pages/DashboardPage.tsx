@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ROLES } from '../constants/roles';
+import { BaseListChooser } from '../components/BaseListChooser';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { buttonVariants } from '../components/ui/button';
 import { apiService } from '../lib/api.service';
@@ -7,6 +9,7 @@ import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
 interface DashboardPageProps {
   token: string | null;
+  role: string | null;
 }
 
 interface DashboardStats {
@@ -65,12 +68,16 @@ function formatUploadTimestamp(timestamp: string): string | null {
   return activityTimestampFormatter.format(uploadDate);
 }
 
-export function DashboardPage({ token }: DashboardPageProps) {
+export function DashboardPage({ token, role }: DashboardPageProps) {
+  const isAdmin = role === ROLES.ADMIN;
   const getFreshApiToken = useFreshApiToken(token);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [activity, setActivity] = useState<DashboardActivity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  // Keep the chooser mounted after an adopt reloads the stats, so its result shows.
+  const [chooserShown, setChooserShown] = useState(false);
 
   useEffect(() => {
     // Ignore a response that lands after unmount or after the token changed,
@@ -90,6 +97,7 @@ export function DashboardPage({ token }: DashboardPageProps) {
         if (cancelled) return;
         setStats(data?.stats ?? null);
         setActivity(data?.activity ?? null);
+        if (isAdmin && (data?.stats?.totalProducts ?? 0) === 0) setChooserShown(true);
       } catch (err: unknown) {
         if (cancelled) return;
         if (err instanceof Error) {
@@ -107,7 +115,9 @@ export function DashboardPage({ token }: DashboardPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [token, getFreshApiToken]);
+  }, [token, getFreshApiToken, refreshKey, isAdmin]);
+
+  const reloadAfterAdopt = useCallback(() => setRefreshKey((key) => key + 1), []);
 
   if (loading) {
     return (
@@ -158,6 +168,10 @@ export function DashboardPage({ token }: DashboardPageProps) {
           Review expiring stock and expired items awaiting a decision.
         </p>
       </div>
+
+      {isAdmin && chooserShown ? (
+        <BaseListChooser token={token} onAdopted={reloadAfterAdopt} />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.45fr)_minmax(240px,0.85fr)] md:items-start lg:gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
         <Card
