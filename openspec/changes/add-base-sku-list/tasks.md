@@ -34,19 +34,23 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
       Blocked by: 1.2.
       Demo: an uploaded product whose barcode is only an alternate barcode of an active entry is enriched with that entry's brand and suggested supplier.
       Acceptance: a Worker test shows an alternate barcode matching an active entry and a retired entry not matching, primary-barcode and wholesaler-SKU matching are unchanged, and `npm run test:db` and `(cd workers && npm run typecheck)` pass.
-- [ ] 3.2 First-run choice UI (#821): for an admin with zero products, "Use the base list" or "Upload my own". The base-list path has a supplier picker (API, Sigma, CH2), a target-margin field (default 35%) explaining that costs are estimates the store can edit, and a pre-import summary, then calls adopt. Products show an "estimated" marker on cost until edited. The upload path routes to the existing upload page. The same actions are reachable from the products page.
+- [ ] 3.2 First-run choice UI (#821): a chooser component on the dashboard, shown to an admin with zero products: "Use the base list" or "Upload my own". The base-list path has a supplier picker (API, Sigma, CH2), a target-margin field (default 35%) explaining that costs are estimates the store can edit, and a pre-import summary, then calls adopt. The upload path routes to the existing `/csv-upload` page. The frontend has no products page today, so the "estimated" cost marker and the products-page entry point are not part of this task; 3.4 adds them.
       Blocked by: 3.1.
-      Demo: a new organization chooses the base list and lands on a populated products page; choosing upload opens the existing flow.
+      Demo: a new organization with no products sees the chooser on the dashboard, chooses the base list and the adopt call succeeds; choosing upload opens the existing flow.
       Acceptance: `npm run test:frontend:diff` passes with component tests for both branches and the error and over-plan states; `npm run lint` is clean.
+- [ ] 3.4 Products page (new ticket): a `/products` route and nav link listing products from `GET /api/products`, with an "estimated" marker on cost until the store edits it (`cost_price = base_list_cost_price`). The Worker list response may not return `base_list_cost_price` yet; if so, add it here with a Worker test. The page is the home for the base-list actions that 4.1 and 4.2 add, and the chooser from 3.2 links to it after adopt.
+      Blocked by: 3.2.
+      Demo: after adopting the base list, the products page lists the imported products with estimated costs, and editing a cost removes its marker.
+      Acceptance: `npm run test:frontend:diff` passes with component tests for the list, the estimated marker and its removal after an edit, and the empty state; if the Worker changes, a Worker test shows `base_list_cost_price` in the list response plus tenant isolation (mutation-verified), and `npm run test:db` and `(cd workers && npm run typecheck)` pass; `npm run lint` is clean.
 
 ## Grow and refresh
 
-- [ ] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a products-page button. It uses the recorded supplier and margin, works for stores that began with their own list, and records the supplier and margin when none is set.
-      Blocked by: 3.1.
+- [ ] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a button on the products page from 3.4. It uses the recorded supplier and margin, works for stores that began with their own list, and records the supplier and margin when none is set.
+      Blocked by: 3.1, 3.4.
       Demo: upgrading a Free store to Starter and topping up adds the Starter rows and leaves the Free products unchanged.
       Acceptance: pglite tests cover the upgrade top-up, an own-list store topping up, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the button.
-- [ ] 4.2 Price sync (#823): Worker route `POST /api/base-list/sync`, "new prices available" in `status`, and a products-page banner with a result summary. Only untouched products change, judged against the imported snapshot: retail follows the new RRP and cost is re-estimated at the organization's margin. An optional new margin in the request updates the recorded margin first. Edited and retired products are counted and left alone.
-      Blocked by: 3.1.
+- [ ] 4.2 Price sync (#823): Worker route `POST /api/base-list/sync`, "new prices available" in `status`, and a banner on the products page from 3.4 with a result summary. Only untouched products change, judged against the imported snapshot: retail follows the new RRP and cost is re-estimated at the organization's margin. An optional new margin in the request updates the recorded margin first. Edited and retired products are counted and left alone.
+      Blocked by: 3.1, 3.4.
       Demo: after a seeder refresh that raises one RRP, the banner reports one change, sync updates an untouched product's retail and estimated cost and skips an edited one.
       Acceptance: pglite tests cover an untouched price following the list, a margin change re-estimating untouched costs, an edited price kept, a retired entry left alone, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the banner.
 
@@ -79,11 +83,11 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
       Demo: a dry run of both workbooks against a scratch database reports no errors, and the remaining warnings are ones you accept.
       Acceptance: the dry run shows Free ≤ 500 and Free + Starter ≤ 5,000, with no shared-barcode error.
 - [ ] 7.2 (owner) Store-staff user doc with screenshots (#828): the first-run choice, supplier picker, over-plan banner and store-area starter set, written and captured by the owner.
-      Blocked by: 3.2, 6.1.
+      Blocked by: 3.2, 3.4, 6.1.
       Demo: the doc shows each screen as shipped.
       Acceptance: the owner confirms the screenshots match the live app.
 - [ ] 7.3 (owner) Scratch-Neon rehearsal plus a Stripe test-mode downgrade check (#829): publish the sample sheet, adopt on Free, upgrade and top up, downgrade through Stripe test mode and watch the freeze, sync after a refresh, and create areas. Attach the run log to the PR.
-      Blocked by: 2.1, 3.2, 4.1, 4.2, 5.2, 6.1.
+      Blocked by: 2.1, 3.2, 3.4, 4.1, 4.2, 5.2, 6.1.
       Demo: the full journey runs with no manual database edits.
       Acceptance: `npm run test:migrations`, `npm run test:db`, `npm run test:operations`, `(cd workers && npm run typecheck)` and `npm run lint` pass, and the Stripe webhook triggers the lock reconcile.
 - [ ] 7.4 (owner) Publish the real sheet to production Neon (#830): dry run, read the diff, then a live run under the production-confirmation guard.

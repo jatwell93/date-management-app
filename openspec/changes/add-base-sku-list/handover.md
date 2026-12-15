@@ -8,7 +8,7 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Task 3.2 (first-run UI), unblocked now that 3.1 is on `main`. Then 4.1, 4.2, 5.1 and 6.1.
+Task 3.2 (first-run UI), unblocked now that 3.1 is on `main`. Then 3.4 (products page), 4.1, 4.2, 5.1 and 6.1.
 
 ## Open PRs
 
