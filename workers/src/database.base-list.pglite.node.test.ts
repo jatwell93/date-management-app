@@ -340,6 +340,39 @@ describe('base list adoption (real SQL)', () => {
     expect(suppliers).toHaveLength(0);
   });
 
+  describe('top-up (a later adoption by the recorded supplier)', () => {
+    it('adds the rows an upgrade unlocks and leaves the earlier products unchanged', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, sigma: 'S1' });
+      await seedEntry({ barcode: '9300000000028', tier: 2, sigma: 'S2' });
+      await adopt({ tierLevel: 1 });
+      await sql`UPDATE products SET cost_price = 3.21 WHERE organization_id = ${ORG}`;
+      const before = await products();
+
+      const outcome = await adopt({ tierLevel: 2 });
+
+      expect(outcome).toMatchObject({ kind: 'SUCCESS', imported: 1 });
+      const after = await products();
+      expect(after.map((p) => p.sku)).toEqual(['S1', 'S2']);
+      expect(after[0]).toEqual(before[0]);
+    });
+
+    it('works for a store that began with its own list, and records the supplier', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, sigma: 'S1' });
+      await seedEntry({ barcode: '9300000000028', tier: 1, sigma: 'S2' });
+      await seedOwnProduct(ORG, '9300000000011', 'MINE-1');
+      expect((await db.getBaseListState(ORG, 1)).supplier).toBeNull();
+
+      const outcome = await adopt({ marginPct: 40 });
+
+      expect(outcome).toMatchObject({ kind: 'SUCCESS', imported: 1 });
+      expect((await products()).map((p) => p.sku)).toEqual(['MINE-1', 'S2']);
+      expect(await db.getBaseListState(ORG, 1)).toMatchObject({
+        supplier: 'SIGMA',
+        marginPct: 40,
+      });
+    });
+  });
+
   describe('tenant isolation', () => {
     it("another organization's holdings never exclude an entry, and its rows stay untouched", async () => {
       await seedEntry({ barcode: '9300000000011', tier: 1, sigma: 'S1', alt: ['19300000000018'] });

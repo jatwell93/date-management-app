@@ -113,11 +113,14 @@ import {
 } from '../../shared/domain/product-validation';
 import { ORG_AUDIT_EVENT_TYPES } from '../../shared/domain/org-audit';
 import {
+  DEFAULT_BASE_LIST_MARGIN_PCT,
   baseListTierLevel,
   parseAdoptBaseListBody,
   type AdoptBaseListResult,
   type BaseListStatus,
+  type ParseAdoptResult,
 } from '../../shared/domain/base-list';
+import type { BaseListState } from './base-list-database';
 import { OPEN_CLAIM_STATUSES, SETTLED_CLAIM_STATUSES } from '../../shared/domain/credit-claim';
 import type { ClaimLineInput, ClaimOutcome } from './credit-claim-database';
 import {
@@ -347,6 +350,7 @@ export const MINIMAL_API_ROUTES: MinimalApiRoute[] = [
   ['PUT', RE_PRODUCT_ID, handleUpdateProduct, 'path'],
   ['DELETE', RE_PRODUCT_ID, handleDeleteProduct, 'path'],
   ['POST', '/api/base-list/adopt', handleAdoptBaseList],
+  ['POST', '/api/base-list/top-up', handleTopUpBaseList],
   ['GET', '/api/base-list/status', handleGetBaseListStatus],
   ['GET', '/api/inventory-items', handleGetInventory],
   ['POST', '/api/inventory-items', handleCreateInventoryItem],
@@ -3014,17 +3018,60 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
   if (body instanceof Response) return body;
   const parsed = parseAdoptBaseListBody(body as Record<string, unknown>);
   if (!parsed.ok) return errorResponse(parsed.error, 400, env);
-  const { supplier, marginPct } = parsed.value;
+  return runBaseListAdoption(auth.organizationId, db, env, () => parsed);
+}
 
+/**
+ * POST /api/base-list/top-up
+ *
+ * Adds the base-list rows the store's tier now allows, after an upgrade or for a
+ * store that began with its own list. A store with a recorded supplier uses it
+ * and its recorded margin (the body is ignored); a store with none must send
+ * `supplier` (and optionally `marginPct`), which are then recorded.
+ */
+async function handleTopUpBaseList(request: Request, db: Database, env: Env): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  const body = await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  return runBaseListAdoption(auth.organizationId, db, env, (state) =>
+    state.supplier === null
+      ? parseAdoptBaseListBody(body as Record<string, unknown>)
+      : {
+          ok: true,
+          value: {
+            supplier: state.supplier,
+            marginPct: state.marginPct ?? DEFAULT_BASE_LIST_MARGIN_PCT,
+          },
+        },
+  );
+}
+
+/**
+ * The shared adoption path: read the store's state, let `choose` pick the
+ * supplier and margin from it, refuse (other supplier, over plan) or write.
+ */
+async function runBaseListAdoption(
+  organizationId: string,
+  db: Database,
+  env: Env,
+  choose: (state: BaseListState) => ParseAdoptResult,
+): Promise<Response> {
   try {
-    const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    const tier = await getOrganizationLaunchTier(organizationId, db);
     const tierLevel = baseListTierLevel(tier);
     const skuLimit = resolveMaxSkus(tier, env);
-    const state = await db.getBaseListState(auth.organizationId, tierLevel);
+    const state = await db.getBaseListState(organizationId, tierLevel);
+    const chosen = choose(state);
+    if (!chosen.ok) return errorResponse(chosen.error, 400, env);
+    const { supplier, marginPct } = chosen.value;
     const refusal = adoptBaseListRefusal(state, supplier, skuLimit, env);
     if (refusal) return refusal;
 
-    const outcome = await db.adoptBaseList(auth.organizationId, {
+    const outcome = await db.adoptBaseList(organizationId, {
       supplier,
       marginPct,
       tierLevel,
@@ -3043,7 +3090,7 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
     };
     return jsonResponse(result, 200, env);
   } catch (error) {
-    console.error('handleAdoptBaseList error:', error);
+    console.error('runBaseListAdoption error:', error);
     return errorResponse('Internal server error', 500, env);
   }
 }
