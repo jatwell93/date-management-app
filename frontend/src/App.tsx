@@ -384,7 +384,10 @@ function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: Ap
         <Route path="/sentry-test" element={renderSignedInElement(isLoggedIn, <SentryTest />)} />
         <Route
           path="/dashboard"
-          element={renderSignedInElement(isLoggedIn, <DashboardPage token={token} />)}
+          element={renderSignedInElement(
+            isLoggedIn,
+            <DashboardPage token={token} role={effectiveUserRole} />,
+          )}
         />
         <Route
           path="/reports"
