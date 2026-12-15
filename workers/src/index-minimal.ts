@@ -112,6 +112,12 @@ import {
   type ValidatedProductWrite,
 } from '../../shared/domain/product-validation';
 import { ORG_AUDIT_EVENT_TYPES } from '../../shared/domain/org-audit';
+import {
+  baseListTierLevel,
+  parseAdoptBaseListBody,
+  type AdoptBaseListResult,
+  type BaseListStatus,
+} from '../../shared/domain/base-list';
 import { OPEN_CLAIM_STATUSES, SETTLED_CLAIM_STATUSES } from '../../shared/domain/credit-claim';
 import type { ClaimLineInput, ClaimOutcome } from './credit-claim-database';
 import {
@@ -340,6 +346,8 @@ export const MINIMAL_API_ROUTES: MinimalApiRoute[] = [
   ['GET', /^\/api\/products\/\d+$/, handleGetProduct, 'path'],
   ['PUT', RE_PRODUCT_ID, handleUpdateProduct, 'path'],
   ['DELETE', RE_PRODUCT_ID, handleDeleteProduct, 'path'],
+  ['POST', '/api/base-list/adopt', handleAdoptBaseList],
+  ['GET', '/api/base-list/status', handleGetBaseListStatus],
   ['GET', '/api/inventory-items', handleGetInventory],
   ['POST', '/api/inventory-items', handleCreateInventoryItem],
   ['GET', /^\/api\/inventory-items\/by-barcode\/[^/]+$/, handleGetInventoryByBarcode, 'path'],
@@ -2923,6 +2931,119 @@ async function handleCreateProduct(request: Request, db: Database, env: Env): Pr
       return errorResponse('Product with this barcode or SKU already exists', 409, env);
     }
     console.error('handleCreateProduct error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
+}
+
+function overPlanResponse(limit: number, env: Env): Response {
+  return jsonResponse(
+    {
+      error: `Your store holds more products than your plan allows (max ${limit}). Remove products or upgrade before using the base list.`,
+      code: 'OVER_PLAN',
+      limit,
+      retryable: false,
+    },
+    402,
+    env,
+  );
+}
+
+/**
+ * GET /api/base-list/status
+ *
+ * The organization, tier and SKU limit all come from the session, never the
+ * request. Admin and manager only, like adoption.
+ */
+async function handleGetBaseListStatus(
+  request: Request,
+  db: Database,
+  env: Env,
+): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+  const tierLevel = baseListTierLevel(tier);
+  const skuLimit = resolveMaxSkus(tier, env);
+  const state = await db.getBaseListState(auth.organizationId, tierLevel);
+  const status: BaseListStatus = {
+    ...state,
+    tier,
+    tierLevel,
+    skuLimit,
+    overPlan: state.productCount > skuLimit,
+  };
+  return jsonResponse(status, 200, env);
+}
+
+/** The response that refuses an adoption (other supplier, over plan), or null to go ahead. */
+function adoptBaseListRefusal(
+  state: { supplier: string | null; productCount: number },
+  supplier: string,
+  skuLimit: number,
+  env: Env,
+): Response | null {
+  if (state.supplier !== null && state.supplier !== supplier) {
+    return errorResponse(
+      `This store already uses the ${state.supplier} base list; adopt with ${state.supplier}.`,
+      409,
+      env,
+    );
+  }
+  if (state.productCount > skuLimit) return overPlanResponse(skuLimit, env);
+  return null;
+}
+
+/**
+ * POST /api/base-list/adopt
+ *
+ * Adds the tier's base-list products with one supplier and an estimated cost.
+ * Only `supplier` and `marginPct` are read from the body: an organization, tier
+ * or limit sent by the client is ignored. Refused for a team member, for a
+ * supplier other than the one already recorded, and while over plan.
+ */
+async function handleAdoptBaseList(request: Request, db: Database, env: Env): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  const body = await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  const parsed = parseAdoptBaseListBody(body as Record<string, unknown>);
+  if (!parsed.ok) return errorResponse(parsed.error, 400, env);
+  const { supplier, marginPct } = parsed.value;
+
+  try {
+    const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    const tierLevel = baseListTierLevel(tier);
+    const skuLimit = resolveMaxSkus(tier, env);
+    const state = await db.getBaseListState(auth.organizationId, tierLevel);
+    const refusal = adoptBaseListRefusal(state, supplier, skuLimit, env);
+    if (refusal) return refusal;
+
+    const outcome = await db.adoptBaseList(auth.organizationId, {
+      supplier,
+      marginPct,
+      tierLevel,
+      room: skuLimit - state.productCount,
+    });
+    if (outcome.kind === 'SUPPLIER_CONFLICT') {
+      return errorResponse('This store already uses a different base-list supplier', 409, env);
+    }
+    const result: AdoptBaseListResult = {
+      supplier,
+      marginPct,
+      imported: outcome.imported,
+      skippedNoSupplierSku: outcome.skippedNoSupplierSku,
+      skippedLimit: outcome.skippedLimit,
+      limitReached: outcome.skippedLimit > 0,
+    };
+    return jsonResponse(result, 200, env);
+  } catch (error) {
+    console.error('handleAdoptBaseList error:', error);
     return errorResponse('Internal server error', 500, env);
   }
 }

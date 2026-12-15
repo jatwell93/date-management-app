@@ -85,3 +85,25 @@ A row that leaves the workbooks is retired, never deleted, and its tier is
 cleared. A retired row that returns is reinstated with the tier the workbook
 gives it. The first live run after the legacy sample retires those sample
 entries, which the retirement guard refuses until it is confirmed on purpose.
+
+## How a store adopts the list
+
+Admins and managers call two Worker routes. The organization, tier and SKU
+limit come from the session; a value for any of them in the request is ignored.
+
+- `POST /api/base-list/adopt` with `{ "supplier": "API" | "SIGMA" | "CH2",
+  "marginPct": 0-90 }` (margin is a whole percent, default 35). It creates one
+  product per active listed entry within the tier that has the chosen
+  supplier's code and that the store does not already hold (by primary or
+  alternate barcode, or by that code). Order is tier then entry id, capped at
+  the SKU limit minus the products held. Retail is the list `Price`; cost is
+  `round(Price * (1 - margin / 100), 2)`. Brands are created from the entries
+  (`source = 'REFERENCE'`) and linked. It answers `imported`,
+  `skippedNoSupplierSku`, `skippedLimit` and `limitReached`.
+  - `409` if the store already adopted with a different supplier.
+  - `402` with `code: "OVER_PLAN"` while the store holds more products than
+    its tier allows.
+  - Re-running is safe: held products are skipped and never changed.
+- `GET /api/base-list/status` returns the recorded supplier and margin, the
+  tier, the SKU limit, the product count, `overPlan`, and how many entries per
+  supplier the tier offers.
