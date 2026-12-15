@@ -11,6 +11,7 @@ export const BASE_LIST_SUPPLIERS = ['API', 'SIGMA', 'CH2'] as const;
 export type BaseListSupplier = (typeof BASE_LIST_SUPPLIERS)[number];
 
 export const DEFAULT_BASE_LIST_MARGIN_PCT = 35;
+export const DEFAULT_BASE_LIST_SUPPLIER = 'SIGMA' as const;
 export const MIN_BASE_LIST_MARGIN_PCT = 0;
 export const MAX_BASE_LIST_MARGIN_PCT = 90;
 

@@ -59,6 +59,7 @@ function useProducts(token: string | null) {
         const authToken = await getFreshApiToken('products-list');
         const data = await apiService.get<ProductListResponse>('/products?limit=100', authToken);
         if (cancelled) return;
+        setError(null);
         setProducts(data.products);
         setTotal(data.total);
       } catch (err: unknown) {

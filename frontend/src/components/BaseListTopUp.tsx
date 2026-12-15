@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BASE_LIST_SUPPLIERS,
+  DEFAULT_BASE_LIST_SUPPLIER,
   type AdoptBaseListResult,
   type BaseListStatus,
   type BaseListSupplier,
@@ -33,6 +34,10 @@ function resultMessage(result: AdoptBaseListResult): string {
 function useBaseListStatus(token: string | null) {
   const getFreshApiToken = useFreshApiToken(token);
   const [status, setStatus] = useState<BaseListStatus | null>(null);
+  const markOverPlan = useCallback(
+    () => setStatus((prev) => (prev ? { ...prev, overPlan: true } : prev)),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +56,7 @@ function useBaseListStatus(token: string | null) {
     };
   }, [getFreshApiToken]);
 
-  return { status, getFreshApiToken };
+  return { status, getFreshApiToken, markOverPlan };
 }
 
 function SupplierSelect({
@@ -98,14 +103,37 @@ function TopUpFeedback({ error, message }: { error: string | null; message: stri
   );
 }
 
+function TopUpControls({
+  showSupplier,
+  supplier,
+  onSupplierChange,
+  disabled,
+  onTopUp,
+}: {
+  showSupplier: boolean;
+  supplier: BaseListSupplier;
+  onSupplierChange: (supplier: BaseListSupplier) => void;
+  disabled: boolean;
+  onTopUp: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {showSupplier ? <SupplierSelect value={supplier} onChange={onSupplierChange} /> : null}
+      <Button disabled={disabled} onClick={onTopUp}>
+        Add more from the base list
+      </Button>
+    </div>
+  );
+}
+
 /**
  * "Add more from the base list": after an upgrade, or for a store that began with
  * its own list. A recorded supplier and margin are reused by the server; a store
  * with none picks a supplier here.
  */
 export function BaseListTopUp({ token, onToppedUp }: BaseListTopUpProps) {
-  const { status, getFreshApiToken } = useBaseListStatus(token);
-  const [supplier, setSupplier] = useState<BaseListSupplier>('SIGMA');
+  const { status, getFreshApiToken, markOverPlan } = useBaseListStatus(token);
+  const [supplier, setSupplier] = useState<BaseListSupplier>(DEFAULT_BASE_LIST_SUPPLIER);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,13 +153,14 @@ export function BaseListTopUp({ token, onToppedUp }: BaseListTopUpProps) {
         authToken,
       );
       setMessage(resultMessage(result));
+      if (result.limitReached) markOverPlan();
       onToppedUp?.();
     } catch (err: unknown) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
-  }, [getFreshApiToken, onToppedUp, recordedSupplier, supplier]);
+  }, [getFreshApiToken, markOverPlan, onToppedUp, recordedSupplier, supplier]);
 
   if (status === null) return null;
 
@@ -141,12 +170,13 @@ export function BaseListTopUp({ token, onToppedUp }: BaseListTopUpProps) {
         Upgraded your plan or started with your own list? Add the base list products your plan now
         allows. Products you already have are left unchanged.
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {recordedSupplier ? null : <SupplierSelect value={supplier} onChange={setSupplier} />}
-        <Button disabled={busy || status.overPlan} onClick={() => void topUp()}>
-          Add more from the base list
-        </Button>
-      </div>
+      <TopUpControls
+        showSupplier={!recordedSupplier}
+        supplier={supplier}
+        onSupplierChange={setSupplier}
+        disabled={busy || status.overPlan}
+        onTopUp={() => void topUp()}
+      />
       <TopUpFeedback error={status.overPlan ? OVER_PLAN_MESSAGE : error} message={message} />
     </section>
   );

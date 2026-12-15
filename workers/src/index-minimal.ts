@@ -3018,7 +3018,7 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
   if (body instanceof Response) return body;
   const parsed = parseAdoptBaseListBody(body as Record<string, unknown>);
   if (!parsed.ok) return errorResponse(parsed.error, 400, env);
-  return runBaseListAdoption(auth.organizationId, db, env, () => parsed);
+  return runBaseListAdoption(auth.organizationId, db, env, 'adopt', () => parsed);
 }
 
 /**
@@ -3035,9 +3035,11 @@ async function handleTopUpBaseList(request: Request, db: Database, env: Env): Pr
   const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
   if (denied) return denied;
 
-  const body = await readJsonObject(request, env);
+  // An empty body is fine: a store with a recorded supplier needs nothing from it.
+  const isEmptyBody = (await request.clone().text()).trim() === '';
+  const body = isEmptyBody ? {} : await readJsonObject(request, env);
   if (body instanceof Response) return body;
-  return runBaseListAdoption(auth.organizationId, db, env, (state) =>
+  return runBaseListAdoption(auth.organizationId, db, env, 'top-up', (state) =>
     state.supplier === null
       ? parseAdoptBaseListBody(body as Record<string, unknown>)
       : {
@@ -3058,6 +3060,7 @@ async function runBaseListAdoption(
   organizationId: string,
   db: Database,
   env: Env,
+  route: string,
   choose: (state: BaseListState) => ParseAdoptResult,
 ): Promise<Response> {
   try {
@@ -3090,7 +3093,7 @@ async function runBaseListAdoption(
     };
     return jsonResponse(result, 200, env);
   } catch (error) {
-    console.error('runBaseListAdoption error:', error);
+    console.error(`runBaseListAdoption error (${route}):`, error);
     return errorResponse('Internal server error', 500, env);
   }
 }
