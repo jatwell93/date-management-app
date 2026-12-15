@@ -47,6 +47,7 @@ const REPORT_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MANAGE_ITEMS: NavItem[] = [
+  { to: '/products', label: 'Products' },
   { to: '/csv-upload', label: 'CSV Upload' },
   { to: '/expiry-import', label: 'Expiry Import' },
   { to: '/store-area-management', label: 'Store Areas' },
