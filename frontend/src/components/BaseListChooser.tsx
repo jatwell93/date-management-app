@@ -35,9 +35,11 @@ function errorMessage(err: unknown): string {
 }
 
 function parseMargin(text: string): number | null {
-  const value = Number(text);
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
   const inRange = value >= MIN_BASE_LIST_MARGIN_PCT && value <= MAX_BASE_LIST_MARGIN_PCT;
-  return text.trim() !== '' && Number.isInteger(value) && inRange ? value : null;
+  return inRange ? value : null;
 }
 
 /** How many products an adopt with this supplier would add, at most. */
@@ -57,7 +59,8 @@ function ImportSummary({
   const willImport = estimateImport(status, supplier);
   return (
     <p data-testid="base-list-summary" className="text-sm text-semantic-text-secondary">
-      {countFormatter.format(willImport)} products will be added from {SUPPLIER_LABELS[supplier]}
+      About {countFormatter.format(willImport)} products will be added from{' '}
+      {SUPPLIER_LABELS[supplier]}
       {available > willImport
         ? ` (${countFormatter.format(available - willImport)} more are over your plan limit)`
         : ''}

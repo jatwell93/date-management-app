@@ -345,6 +345,15 @@ function renderAdminElement(
   return element;
 }
 
+function renderPlatformAdminElement(
+  isLoggedIn: boolean,
+  isPlatformAdmin: boolean,
+  element: React.ReactNode,
+) {
+  if (isLoggedIn && isPlatformAdmin) return element;
+  return <Navigate to={isLoggedIn ? '/scan' : '/login'} replace />;
+}
+
 function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: AppRoutesProps) {
   const hasAdminPermissions =
     !!effectiveUserRole && hasPermission(effectiveUserRole, PERMISSIONS.MANAGE_MEMBERS);
@@ -417,13 +426,11 @@ function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: Ap
         />
         <Route
           path="/platform/catalogue"
-          element={
-            isLoggedIn && isPlatformAdmin ? (
-              <PlatformCataloguePage token={token} />
-            ) : (
-              <Navigate to={isLoggedIn ? '/scan' : '/login'} replace />
-            )
-          }
+          element={renderPlatformAdminElement(
+            isLoggedIn,
+            isPlatformAdmin,
+            <PlatformCataloguePage token={token} />,
+          )}
         />
         <Route
           path="/usage-report"

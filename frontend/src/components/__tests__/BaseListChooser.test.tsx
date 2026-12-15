@@ -69,6 +69,19 @@ describe('BaseListChooser', () => {
     );
   });
 
+  it('rejects margins that are not plain decimal digits', async () => {
+    renderChooser();
+    await openForm();
+
+    const button = screen.getByRole('button', { name: 'Add base list products' });
+    for (const value of ['0x1F', '1e1']) {
+      fireEvent.change(screen.getByLabelText('Target margin (%)'), { target: { value } });
+      expect(button).toBeDisabled();
+    }
+    fireEvent.change(screen.getByLabelText('Target margin (%)'), { target: { value: '40' } });
+    expect(button).toBeEnabled();
+  });
+
   it('adopts with the chosen supplier and margin and reports the result', async () => {
     vi.mocked(apiService.post).mockResolvedValue({
       supplier: 'SIGMA',

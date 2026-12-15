@@ -9,7 +9,7 @@ import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
 interface DashboardPageProps {
   token: string | null;
-  role?: string | null;
+  role: string | null;
 }
 
 interface DashboardStats {
