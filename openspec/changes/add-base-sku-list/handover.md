@@ -1,24 +1,24 @@
 # Handover: add-base-sku-list
 
-Updated: 2026-12-15 · main at ac831797
+Updated: 2026-12-15 · main at a0d1d255
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851). Task 3.2 (first-run chooser on the dashboard) is built on branch `feature/factory-add-base-sku-list-3.2` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859). Task 3.4 (products page) is built on branch `feature/factory-add-base-sku-list-3.4` and awaits the owner's merge.
 
-3.2 adds `frontend/src/components/BaseListChooser.tsx` (supplier picker, margin field defaulting to 35, pre-import summary from `GET /api/base-list/status`, adopt call, over-plan and error states; "Upload my own" links to `/csv-upload`). `DashboardPage` takes a new `role` prop (passed from `App.tsx`) and shows the chooser to an admin when `totalProducts` is 0; after adopt it reloads the stats. A new `@shared/base-list` alias (vite config and tsconfig) gives the frontend the shared types. Tests: `components/__tests__/BaseListChooser.test.tsx`, `pages/__tests__/DashboardPage.base-list.test.tsx`.
+3.4 adds `frontend/src/pages/ProductsPage.tsx` (lists `GET /api/products?limit=100`; an "Estimated" badge shows while `costPrice` equals `baseListCostPrice`; an inline "Edit cost" calls `PUT /api/products/:id` with `{ costPrice }` and drops the badge locally). Route `/products` (admin routes block in `App.tsx`), nav link "Products" in `AppNav.tsx` (admin manage list), and a "View products" link in the chooser's done state. Worker: `findProducts` in `workers/src/database.ts` now returns `baseListCostPrice` (both the search and plain query); tests in `database.tenant-isolation.pglite.node.test.ts`. The list shows the first 100 products only (no paging or search yet).
 
 ## Next
 
-Task 3.4 (products page and estimated-cost marker; it should also link to the products page from the chooser's done state). Then 4.1, 4.2, 5.1 and 6.1.
+Task 4.1 (top-up route and a button on the products page), then 4.2, 5.1 and 6.1.
 
 ## Open PRs
 
-- Task 3.2 PR: opened with this handover; check state with `node pr-feedback.js <n>`.
+- Task 3.4 PR: opened with this handover; check state with `node pr-feedback.js <n>`.
 
 ## Waiting on the user
 
-- Merge of the task 3.2 PR.
+- Merge of the task 3.4 PR.
 
 ## Decisions
 
@@ -34,5 +34,7 @@ Task 3.4 (products page and estimated-cost marker; it should also link to the pr
 - Adoption is one `INSERT ... SELECT` CTE; brands are created and linked in two follow-up statements (`linkBaseListBrands`). The supplier is claimed first by a guarded `UPDATE organizations`.
 - Handler and pglite tests for Worker code are `*.node.test.ts` (run by `npm run test:db`).
 - Frontend lint caps complexity at 8 per function: split components into small sub-components and a hook (see `BaseListChooser.tsx`). Frontend shared imports need an `@shared/*` alias in both `frontend/vite.config.ts` and `frontend/tsconfig.json` (`paths` and `include`).
+- The `react-hooks/set-state-in-effect` lint rule flags a `load()` helper called from an effect; define the async loader inside the effect with a `cancelled` flag (see `ProductsPage.tsx`, `DashboardPage.tsx`).
+- Postgres `numeric` columns can reach the frontend as strings; compare with `Number(...)` (`isEstimatedCost`).
 - `StorageQuotaWarning.test.tsx` "returns focus..." failed once and passed on rerun: a flake unrelated to this change.
 - Frontend type check is `npm run type-check --prefix frontend`.

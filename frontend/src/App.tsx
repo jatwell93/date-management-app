@@ -65,6 +65,9 @@ const StoreAreaManagementPage = React.lazy(() =>
 const CSVUploadPage = React.lazy(() =>
   import('./pages/CSVUploadPage').then((module) => ({ default: module.CSVUploadPage })),
 );
+const ProductsPage = React.lazy(() =>
+  import('./pages/ProductsPage').then((module) => ({ default: module.ProductsPage })),
+);
 const DetailedExpiryReportPage = React.lazy(() =>
   import('./pages/DetailedExpiryReportPage').then((module) => ({
     default: module.DetailedExpiryReportPage,
@@ -455,6 +458,10 @@ function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: Ap
             <Route
               path="/store-area-management"
               element={renderSignedInElement(isLoggedIn, <StoreAreaManagementPage token={token} />)}
+            />
+            <Route
+              path="/products"
+              element={renderSignedInElement(isLoggedIn, <ProductsPage token={token} />)}
             />
             <Route
               path="/csv-upload"

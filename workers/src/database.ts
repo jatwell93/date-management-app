@@ -426,6 +426,8 @@ export interface Product extends MarkdownCreditContext {
   barcode: string | null;
   sku: string | null;
   costPrice: number | null;
+  /** Cost estimated when the base list was adopted; null for the store's own products. */
+  baseListCostPrice?: number | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -1486,7 +1488,8 @@ export function createWorkersDatabase(env: Env): Database {
         // across every tenant.
         return (await sql`
           SELECT id, name, barcode, sku,
-                 cost_price as "costPrice", notes,
+                 cost_price as "costPrice",
+                 base_list_cost_price as "baseListCostPrice", notes,
                  created_at as "createdAt", updated_at as "updatedAt"
           FROM products
           WHERE organization_id = ${organizationId}
@@ -1500,7 +1503,8 @@ export function createWorkersDatabase(env: Env): Database {
 
       return (await sql`
         SELECT id, name, barcode, sku,
-               cost_price as "costPrice", notes,
+               cost_price as "costPrice",
+               base_list_cost_price as "baseListCostPrice", notes,
                created_at as "createdAt", updated_at as "updatedAt"
         FROM products
         WHERE organization_id = ${organizationId}

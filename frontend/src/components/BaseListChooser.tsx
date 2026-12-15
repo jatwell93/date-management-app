@@ -181,6 +181,9 @@ function AdoptedNotice({ result }: { result: AdoptBaseListResult }) {
           added.
         </p>
       ) : null}
+      <Link to="/products" className={buttonVariants({ variant: 'outline' })}>
+        View products
+      </Link>
     </div>
   );
 }

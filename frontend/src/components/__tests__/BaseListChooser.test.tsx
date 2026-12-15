@@ -100,6 +100,10 @@ describe('BaseListChooser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add base list products' }));
 
     await screen.findByText(/Added 500 products from Sigma/);
+    expect(screen.getByRole('link', { name: 'View products' })).toHaveAttribute(
+      'href',
+      '/products',
+    );
     expect(apiService.post).toHaveBeenCalledWith(
       '/base-list/adopt',
       { supplier: 'SIGMA', marginPct: 40 },
