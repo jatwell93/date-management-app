@@ -1,0 +1,226 @@
+import type { NeonQueryFunction } from '@neondatabase/serverless';
+import type { BaseListSupplier } from '../../shared/domain/base-list';
+
+export interface BaseListState {
+  supplier: BaseListSupplier | null;
+  marginPct: number | null;
+  adoptedAt: string | null;
+  productCount: number;
+  availableBySupplier: Record<BaseListSupplier, number>;
+}
+
+export interface AdoptBaseListWrite {
+  supplier: BaseListSupplier;
+  marginPct: number;
+  /** 1 Free, 2 Starter, 3 Professional and above; resolved on the server. */
+  tierLevel: number;
+  /** SKU limit minus the live product count, never below zero. */
+  room: number;
+}
+
+export type AdoptBaseListOutcome =
+  | { kind: 'SUPPLIER_CONFLICT'; recordedSupplier: BaseListSupplier | null }
+  | {
+      kind: 'SUCCESS';
+      imported: number;
+      skippedNoSupplierSku: number;
+      skippedLimit: number;
+    };
+
+export interface BaseListDatabase {
+  getBaseListState(organizationId: string, tierLevel: number): Promise<BaseListState>;
+  adoptBaseList(organizationId: string, input: AdoptBaseListWrite): Promise<AdoptBaseListOutcome>;
+}
+
+function toIsoStringOrNull(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function toSupplierOrNull(value: unknown): BaseListSupplier | null {
+  return value === 'API' || value === 'SIGMA' || value === 'CH2' ? value : null;
+}
+
+async function readBaseListState(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+  tierLevel: number,
+): Promise<BaseListState> {
+  const rows = (await sql`
+        SELECT o.base_list_supplier AS supplier,
+               o.base_list_margin_pct AS "marginPct",
+               o.base_list_adopted_at AS "adoptedAt",
+               (SELECT COUNT(*)::int FROM products p WHERE p.organization_id = o.id) AS "productCount",
+               COUNT(e.id) FILTER (WHERE e.api_sku IS NOT NULL AND e.api_sku <> '')::int AS "api",
+               COUNT(e.id) FILTER (WHERE e.sigma_sku IS NOT NULL AND e.sigma_sku <> '')::int AS "sigma",
+               COUNT(e.id) FILTER (WHERE e.ch2_sku IS NOT NULL AND e.ch2_sku <> '')::int AS "ch2"
+        FROM organizations o
+        LEFT JOIN master_catalogue_entries e
+          ON e.retired_at IS NULL
+         AND e.base_tier IS NOT NULL
+         AND e.base_tier <= ${tierLevel}
+         AND e.rrp IS NOT NULL
+        WHERE o.id = ${organizationId}
+        GROUP BY o.id
+      `) as Array<Record<string, unknown>>;
+  const row: Record<string, unknown> = rows[0] ?? {};
+  return {
+    supplier: toSupplierOrNull(row.supplier),
+    marginPct: row.marginPct == null ? null : Number(row.marginPct),
+    adoptedAt: toIsoStringOrNull(row.adoptedAt),
+    productCount: Number(row.productCount ?? 0),
+    availableBySupplier: {
+      API: Number(row.api ?? 0),
+      SIGMA: Number(row.sigma ?? 0),
+      CH2: Number(row.ch2 ?? 0),
+    },
+  };
+}
+
+export function createBaseListDatabase(sql: NeonQueryFunction<false, false>): BaseListDatabase {
+  return {
+    getBaseListState: (organizationId, tierLevel) =>
+      readBaseListState(sql, organizationId, tierLevel),
+
+    /**
+     * One set-based INSERT ... SELECT, ordered by tier then id (design decision 4).
+     *
+     * The organization row is claimed first: it records the supplier and margin,
+     * and matches only when the organization has no supplier yet or has this
+     * one, so a different supplier is refused without a read-then-write gap.
+     *
+     * Existing products win: an entry is skipped when the store already holds
+     * its primary barcode, any alternate barcode, or the chosen supplier code
+     * (`ON CONFLICT DO NOTHING` covers a race on the two unique indexes). The
+     * `NOT EXISTS ... = ANY(alt_barcodes)` probe uses the
+     * `(organization_id, barcode)` index once per entry.
+     *
+     * Two entries sharing a supplier code keep the lower tier, lower id.
+     * Imported products record the entry and the prices as imported, so a later
+     * sync can tell an untouched price from an edited one.
+     */
+    async adoptBaseList(organizationId, input) {
+      const claimed = (await sql`
+        UPDATE organizations
+        SET base_list_supplier = ${input.supplier},
+            base_list_margin_pct = ${input.marginPct},
+            base_list_adopted_at = COALESCE(base_list_adopted_at, NOW())
+        WHERE id = ${organizationId}
+          AND (base_list_supplier IS NULL OR base_list_supplier = ${input.supplier})
+        RETURNING id
+      `) as Array<Record<string, unknown>>;
+      if (claimed.length === 0) {
+        const state = await readBaseListState(sql, organizationId, input.tierLevel);
+        return { kind: 'SUPPLIER_CONFLICT', recordedSupplier: state.supplier };
+      }
+
+      const rows = await insertBaseListProducts(sql, organizationId, input);
+      await linkBaseListBrands(sql, organizationId);
+
+      return {
+        kind: 'SUCCESS',
+        imported: Number(rows[0]?.imported ?? 0),
+        skippedNoSupplierSku: Number(rows[0]?.skippedNoSupplierSku ?? 0),
+        skippedLimit: Number(rows[0]?.skippedLimit ?? 0),
+      };
+    },
+  };
+}
+
+/** The single insert statement of adoptBaseList: one row of counts. */
+async function insertBaseListProducts(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+  input: AdoptBaseListWrite,
+): Promise<Array<Record<string, unknown>>> {
+  return (await sql`
+        WITH allowed AS (
+          SELECT e.id, e.barcode, e.description, e.brand_name, e.rrp, e.base_tier,
+                 CASE ${input.supplier}::text
+                   WHEN 'API' THEN e.api_sku
+                   WHEN 'SIGMA' THEN e.sigma_sku
+                   ELSE e.ch2_sku
+                 END AS sku
+          FROM master_catalogue_entries e
+          WHERE e.retired_at IS NULL
+            AND e.base_tier IS NOT NULL
+            AND e.base_tier <= ${input.tierLevel}::int
+            AND e.rrp IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM products p
+              WHERE p.organization_id = ${organizationId}
+                AND (p.barcode = e.barcode OR p.barcode = ANY(e.alt_barcodes))
+            )
+        ),
+        supplied AS (
+          SELECT DISTINCT ON (a.sku) a.*
+          FROM allowed a
+          WHERE a.sku IS NOT NULL AND a.sku <> ''
+            AND NOT EXISTS (
+              SELECT 1 FROM products p
+              WHERE p.organization_id = ${organizationId} AND p.sku = a.sku
+            )
+          ORDER BY a.sku, a.base_tier, a.id
+        ),
+        chosen AS (
+          SELECT * FROM supplied ORDER BY base_tier, id LIMIT ${input.room}::int
+        ),
+        inserted AS (
+          INSERT INTO products (
+            organization_id, barcode, sku, name, cost_price, retail_price,
+            catalogue_entry_id, base_list_cost_price, base_list_retail_price,
+            created_at, updated_at
+          )
+          SELECT ${organizationId}, c.barcode, c.sku, c.description,
+                 ROUND(c.rrp::numeric * (100 - ${input.marginPct}::int) / 100, 2)::float8,
+                 c.rrp, c.id,
+                 ROUND(c.rrp::numeric * (100 - ${input.marginPct}::int) / 100, 2)::float8,
+                 c.rrp, NOW(), NOW()
+          FROM chosen c
+          ORDER BY c.base_tier, c.id
+          ON CONFLICT DO NOTHING
+          RETURNING id
+        )
+        SELECT (SELECT COUNT(*) FROM inserted)::int AS imported,
+               (SELECT COUNT(*) FROM allowed WHERE sku IS NULL OR sku = '')::int
+                 AS "skippedNoSupplierSku",
+               ((SELECT COUNT(*) FROM supplied) - (SELECT COUNT(*) FROM chosen))::int
+                 AS "skippedLimit"
+      `) as Array<Record<string, unknown>>;
+}
+
+/**
+ * Create the organization's missing brands from its base-list products' catalogue
+ * entries (`source = 'REFERENCE'`, no tenant supplier) and link products to them.
+ *
+ * This is a second statement because a data-modifying CTE cannot see rows another
+ * CTE of the same statement inserted. It only touches this organization's linked
+ * products that have no brand yet, so a run that stopped between the two
+ * statements is repaired by the next one, and a re-run changes nothing.
+ */
+async function linkBaseListBrands(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+): Promise<void> {
+  await sql`
+    INSERT INTO brands (organization_id, name, source, created_at, updated_at)
+    SELECT DISTINCT p.organization_id, e.brand_name, 'REFERENCE', NOW(), NOW()
+    FROM products p
+    JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
+    WHERE p.organization_id = ${organizationId}
+      AND p.brand_id IS NULL
+      AND e.brand_name <> ''
+    ON CONFLICT (organization_id, name) DO NOTHING
+  `;
+  await sql`
+    UPDATE products p
+    SET brand_id = b.id
+    FROM master_catalogue_entries e, brands b
+    WHERE p.organization_id = ${organizationId}
+      AND p.brand_id IS NULL
+      AND e.id = p.catalogue_entry_id
+      AND b.organization_id = p.organization_id
+      AND b.name = e.brand_name
+  `;
+}
