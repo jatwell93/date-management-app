@@ -126,19 +126,16 @@ function TopUpControls({
   );
 }
 
-/**
- * "Add more from the base list": after an upgrade, or for a store that began with
- * its own list. A recorded supplier and margin are reused by the server; a store
- * with none picks a supplier here.
- */
-export function BaseListTopUp({ token, onToppedUp }: BaseListTopUpProps) {
-  const { status, getFreshApiToken, markOverPlan } = useBaseListStatus(token);
+function useTopUp(
+  recordedSupplier: BaseListSupplier | null,
+  getFreshApiToken: ReturnType<typeof useFreshApiToken>,
+  markOverPlan: () => void,
+  onToppedUp?: () => void,
+) {
   const [supplier, setSupplier] = useState<BaseListSupplier>(DEFAULT_BASE_LIST_SUPPLIER);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const recordedSupplier = status?.supplier ?? null;
 
   const topUp = useCallback(async () => {
     setBusy(true);
@@ -161,6 +158,24 @@ export function BaseListTopUp({ token, onToppedUp }: BaseListTopUpProps) {
       setBusy(false);
     }
   }, [getFreshApiToken, markOverPlan, onToppedUp, recordedSupplier, supplier]);
+
+  return { supplier, setSupplier, busy, message, error, topUp };
+}
+
+/**
+ * "Add more from the base list": after an upgrade, or for a store that began with
+ * its own list. A recorded supplier and margin are reused by the server; a store
+ * with none picks a supplier here.
+ */
+export function BaseListTopUp({ token, onToppedUp }: BaseListTopUpProps) {
+  const { status, getFreshApiToken, markOverPlan } = useBaseListStatus(token);
+  const recordedSupplier = status?.supplier ?? null;
+  const { supplier, setSupplier, busy, message, error, topUp } = useTopUp(
+    recordedSupplier,
+    getFreshApiToken,
+    markOverPlan,
+    onToppedUp,
+  );
 
   if (status === null) return null;
 
