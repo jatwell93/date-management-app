@@ -27,7 +27,7 @@ interface ProductListResponse {
 const currency = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 
 function toNumber(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (value == null || value === '') return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -73,6 +73,7 @@ function useProducts(token: string | null) {
     async (id: number, costPrice: number) => {
       const authToken = await getFreshApiToken('products-update');
       await apiService.put(`/products/${id}`, { costPrice }, authToken);
+      // Patch only the cost: the PUT response shape is not part of this page's contract.
       setProducts((rows) => rows?.map((p) => (p.id === id ? { ...p, costPrice } : p)) ?? rows);
     },
     [getFreshApiToken],
@@ -96,6 +97,7 @@ function CostEditor({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const start = () => {
     setText(String(toNumber(product.costPrice) ?? ''));
@@ -109,11 +111,15 @@ function CostEditor({
       setError('Enter a cost such as 4.50.');
       return;
     }
+    if (saving) return;
+    setSaving(true);
     try {
       await onSave(product.id, cost);
       setEditing(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not save the cost.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -139,7 +145,7 @@ function CostEditor({
         onChange={(event) => setText(event.target.value)}
         className="min-h-11 w-24 rounded-md border bg-background px-2 text-sm"
       />
-      <Button size="sm" onClick={() => void save()}>
+      <Button size="sm" disabled={saving} onClick={() => void save()}>
         Save
       </Button>
       <Button size="sm" variant="outline" onClick={() => setEditing(false)}>
@@ -187,6 +193,33 @@ function EmptyState() {
   );
 }
 
+function ProductList({
+  products,
+  total,
+  onSave,
+}: {
+  products: ProductRow[];
+  total: number;
+  onSave: (id: number, cost: number) => Promise<void>;
+}) {
+  if (products.length === 0) return <EmptyState />;
+  return (
+    <>
+      <p className="mb-2 text-sm text-semantic-text-secondary">
+        {products.length < total
+          ? `Showing the first ${products.length} of ${total} products.`
+          : `${total} products.`}{' '}
+        Costs marked Estimated come from the base list; edit one to replace the estimate.
+      </p>
+      <ul>
+        {products.map((product) => (
+          <ProductItem key={product.id} product={product} onSave={onSave} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function ProductsPage({ token }: ProductsPageProps) {
   const { products, total, error, saveCost } = useProducts(token);
 
@@ -205,19 +238,8 @@ export function ProductsPage({ token }: ProductsPageProps) {
             </p>
           ) : null}
           {!error && products === null ? <p role="status">Loading products…</p> : null}
-          {products !== null && products.length === 0 ? <EmptyState /> : null}
-          {products !== null && products.length > 0 ? (
-            <>
-              <p className="mb-2 text-sm text-semantic-text-secondary">
-                {total} products. Costs marked Estimated come from the base list; edit one to
-                replace the estimate.
-              </p>
-              <ul>
-                {products.map((product) => (
-                  <ProductItem key={product.id} product={product} onSave={saveCost} />
-                ))}
-              </ul>
-            </>
+          {products !== null ? (
+            <ProductList products={products} total={total} onSave={saveCost} />
           ) : null}
         </CardContent>
       </Card>

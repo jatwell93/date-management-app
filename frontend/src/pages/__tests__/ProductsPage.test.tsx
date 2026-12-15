@@ -28,6 +28,12 @@ const own = {
   baseListCostPrice: null,
 };
 
+async function editCost(value: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit cost of Panadol 20s' }));
+  fireEvent.change(screen.getByLabelText('Cost of Panadol 20s'), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+}
+
 describe('isEstimatedCost', () => {
   it('is true only while the cost equals the imported base-list cost', () => {
     expect(isEstimatedCost(imported)).toBe(true);
@@ -57,22 +63,25 @@ describe('ProductsPage', () => {
     vi.mocked(apiService.get).mockResolvedValue({ products: [imported], total: 1 });
     render(<ProductsPage token="t" />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit cost of Panadol 20s' }));
-    fireEvent.change(screen.getByLabelText('Cost of Panadol 20s'), { target: { value: '7.25' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await editCost('7.25');
 
     await waitFor(() => expect(screen.queryByText('Estimated')).not.toBeInTheDocument());
     expect(apiService.put).toHaveBeenCalledWith('/products/1', { costPrice: 7.25 }, 'fresh-token');
     expect(screen.getByText('$7.25')).toBeInTheDocument();
   });
 
+  it('says when only the first page of products is shown', async () => {
+    vi.mocked(apiService.get).mockResolvedValue({ products: [imported], total: 500 });
+    render(<ProductsPage token="t" />);
+
+    expect(await screen.findByText(/Showing the first 1 of 500 products/)).toBeInTheDocument();
+  });
+
   it('keeps the marker and shows an error when the cost is invalid', async () => {
     vi.mocked(apiService.get).mockResolvedValue({ products: [imported], total: 1 });
     render(<ProductsPage token="t" />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit cost of Panadol 20s' }));
-    fireEvent.change(screen.getByLabelText('Cost of Panadol 20s'), { target: { value: 'abc' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await editCost('abc');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a cost');
     expect(apiService.put).not.toHaveBeenCalled();
