@@ -44,6 +44,7 @@ function database(
   const { role = 'admin', tier = 'free' } = options;
   return {
     getBaseListState: vi.fn().mockResolvedValue(emptyState),
+    reconcileBaseListLocks: vi.fn().mockResolvedValue({ excess: 0, locked: 0 }),
     ...methods,
     sql: vi.fn((strings: TemplateStringsArray) => {
       const text = strings.join('');
@@ -387,6 +388,63 @@ describe('POST /api/base-list/sync', () => {
     const response = await send('POST', '/api/base-list/sync', database({ syncBaseList }), {});
 
     expect(response?.status).toBe(500);
+  });
+});
+
+describe('lock reconcile calls', () => {
+  it('reconciles with the tier limit after adopt, top-up and sync', async () => {
+    const reconcileBaseListLocks = vi.fn().mockResolvedValue({ excess: 0, locked: 0 });
+    const adoptBaseList = vi.fn().mockResolvedValue(success);
+    const syncBaseList = vi.fn().mockResolvedValue({
+      marginPct: 35,
+      updated: 0,
+      skippedEdited: 0,
+      retired: 0,
+    });
+    const db = database({ reconcileBaseListLocks, adoptBaseList, syncBaseList });
+
+    await send('POST', '/api/base-list/adopt', db, { supplier: 'API' });
+    await send('POST', '/api/base-list/top-up', db, { supplier: 'API' });
+    await send('POST', '/api/base-list/sync', db, {});
+
+    expect(reconcileBaseListLocks).toHaveBeenCalledTimes(3);
+    expect(reconcileBaseListLocks).toHaveBeenCalledWith('org_123', 500);
+  });
+
+  it('reconciles before reading the status, so a missed webhook is repaired', async () => {
+    const order: string[] = [];
+    const reconcileBaseListLocks = vi.fn(async () => {
+      order.push('reconcile');
+      return { excess: 0, locked: 0 };
+    });
+    const getBaseListState = vi.fn(async () => {
+      order.push('state');
+      return emptyState;
+    });
+
+    await send(
+      'GET',
+      '/api/base-list/status',
+      database({ reconcileBaseListLocks, getBaseListState }, { tier: 'starter' }),
+    );
+
+    expect(order).toEqual(['reconcile', 'state']);
+    expect(reconcileBaseListLocks).toHaveBeenCalledWith('org_123', 5000);
+  });
+
+  it('still serves the status when the safety-net reconcile fails', async () => {
+    const reconcileBaseListLocks = vi.fn().mockRejectedValue(new Error('db down'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await send(
+      'GET',
+      '/api/base-list/status',
+      database({ reconcileBaseListLocks }),
+    );
+
+    expect(response?.status).toBe(200);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 });
 

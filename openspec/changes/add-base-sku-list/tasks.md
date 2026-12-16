@@ -56,7 +56,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
 
 ## Downgrade freeze
 
-- [ ] 5.1 Lock reconcile (#824): a function (design decision 5) called from the tier-change path in `workers/src/stripe/stripe-persistence.ts`, after adopt, top-up and sync, and lazily from `GET /api/base-list/status`. Own products are never locked, and locks clear when under the limit.
+- [x] 5.1 Lock reconcile (#824): a function (design decision 5) called from the tier-change path in `workers/src/stripe/stripe-persistence.ts`, after adopt, top-up and sync, and lazily from `GET /api/base-list/status`. Own products are never locked, and locks clear when under the limit.
       Blocked by: 3.1.
       Demo: downgrading a Professional org holding every list product to Free leaves only Free-row products unlocked, with nothing deleted.
       Acceptance: pglite tests cover the lock count and tier-then-id order (Professional rows locked first), own products never locked, upgrade clearing locks, own products alone over the limit, and recovery from a missed webhook through the status read.

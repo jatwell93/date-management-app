@@ -176,6 +176,7 @@ async function applyClaimedStripeEvent(
   eventId: string,
   eventType: string,
   event: StripeEventEnvelope,
+  env: Env,
 ): Promise<void> {
   if (!SUBSCRIPTION_EVENT_TYPES.has(eventType)) {
     // Acknowledged, not dropped silently. An event type nobody has decided
@@ -192,7 +193,7 @@ async function applyClaimedStripeEvent(
     return;
   }
 
-  await processSubscriptionEvent(sql, eventType, eventId, subscription);
+  await processSubscriptionEvent(sql, eventType, eventId, subscription, env);
 }
 
 /**
@@ -249,9 +250,10 @@ async function applyClaimedEventOrReleaseClaim(
   eventId: string,
   eventType: string,
   event: StripeEventEnvelope,
+  env: Env,
 ): Promise<void> {
   try {
-    await applyClaimedStripeEvent(sql, eventId, eventType, event);
+    await applyClaimedStripeEvent(sql, eventId, eventType, event, env);
     await completeStripeWebhookEvent(sql, eventId);
   } catch (processingError) {
     await releaseStripeWebhookEventClaim(sql, eventId).catch((releaseError) => {
@@ -299,7 +301,7 @@ export async function handleStripeWebhook(
       return alreadyClaimed;
     }
 
-    await applyClaimedEventOrReleaseClaim(db.sql, eventId, eventType, event);
+    await applyClaimedEventOrReleaseClaim(db.sql, eventId, eventType, event, env);
 
     // Metrics count processing outcomes only — not signature failures,
     // missing-secret 503s, or completed/in-flight skips above (those returns

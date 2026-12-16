@@ -460,6 +460,99 @@ describe('base list adoption (real SQL)', () => {
     });
   });
 
+  describe('lock reconcile', () => {
+    const locked = async (organizationId = ORG) =>
+      (
+        (await sql`
+          SELECT sku FROM products
+          WHERE organization_id = ${organizationId} AND locked_over_plan ORDER BY sku`) as Array<
+          Record<string, unknown>
+        >
+      ).map((r) => r.sku);
+
+    /** Tier 1 (T1a, T1b), tier 2 (T2) and tier 3 (T3a, T3b), adopted by Professional. */
+    const adoptAllTiers = async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, sigma: 'T1a' });
+      await seedEntry({ barcode: '9300000000028', tier: 1, sigma: 'T1b' });
+      await seedEntry({ barcode: '9300000000035', tier: 2, sigma: 'T2' });
+      await seedEntry({ barcode: '9300000000042', tier: 3, sigma: 'T3a' });
+      await seedEntry({ barcode: '9300000000059', tier: 3, sigma: 'T3b' });
+      await adopt({ tierLevel: 3, room: 100 });
+    };
+
+    it('locks the excess, highest tier then highest id first, and deletes nothing', async () => {
+      await adoptAllTiers();
+
+      const outcome = await db.reconcileBaseListLocks(ORG, 3);
+
+      expect(outcome).toEqual({ excess: 2, locked: 2 });
+      expect(await locked()).toEqual(['T3a', 'T3b']);
+      expect(await products()).toHaveLength(5);
+
+      await db.reconcileBaseListLocks(ORG, 1);
+      expect(await locked()).toEqual(['T2', 'T3a', 'T3b', 'T1b'].sort());
+    });
+
+    it('never locks own products, even when they are the newest', async () => {
+      await adoptAllTiers();
+      await seedOwnProduct(ORG, 'OWN-1', 'OWN-1');
+
+      await db.reconcileBaseListLocks(ORG, 5);
+
+      expect(await locked()).toEqual(['T3b']);
+      expect(await locked()).not.toContain('OWN-1');
+    });
+
+    it('clears every lock once the store is under the limit again', async () => {
+      await adoptAllTiers();
+      await db.reconcileBaseListLocks(ORG, 2);
+      expect(await locked()).toHaveLength(3);
+
+      const outcome = await db.reconcileBaseListLocks(ORG, 500);
+
+      expect(outcome).toEqual({ excess: 0, locked: 0 });
+      expect(await locked()).toEqual([]);
+    });
+
+    it('locks only what it can when own products alone exceed the limit', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, sigma: 'T1a' });
+      await adopt();
+      await seedOwnProduct(ORG, 'OWN-1', 'OWN-1');
+      await seedOwnProduct(ORG, 'OWN-2', 'OWN-2');
+      await seedOwnProduct(ORG, 'OWN-3', 'OWN-3');
+
+      const outcome = await db.reconcileBaseListLocks(ORG, 1);
+
+      expect(outcome).toEqual({ excess: 3, locked: 1 });
+      expect(await locked()).toEqual(['T1a']);
+    });
+
+    it('is a steady state: a second run changes nothing', async () => {
+      await adoptAllTiers();
+      await db.reconcileBaseListLocks(ORG, 3);
+      const before = await locked();
+
+      expect(await db.reconcileBaseListLocks(ORG, 3)).toEqual({ excess: 2, locked: 2 });
+      expect(await locked()).toEqual(before);
+    });
+
+    it("locks the caller's products only and leaves another organization's alone", async () => {
+      await adoptAllTiers();
+      await db.adoptBaseList(OTHER_ORG, {
+        supplier: 'SIGMA',
+        marginPct: 35,
+        tierLevel: 3,
+        room: 100,
+      });
+      await sql`UPDATE products SET locked_over_plan = true WHERE organization_id = ${OTHER_ORG}`;
+
+      await db.reconcileBaseListLocks(ORG, 4);
+
+      expect(await locked(ORG)).toEqual(['T3b']);
+      expect(await locked(OTHER_ORG)).toHaveLength(5);
+    });
+  });
+
   describe('tenant isolation', () => {
     it("sync changes the caller's products and margin only, and counts only its own", async () => {
       await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });

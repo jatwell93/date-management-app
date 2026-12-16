@@ -2974,6 +2974,13 @@ async function handleGetBaseListStatus(
   const tier = await getOrganizationLaunchTier(auth.organizationId, db);
   const tierLevel = baseListTierLevel(tier);
   const skuLimit = resolveMaxSkus(tier, env);
+  // Safety net for a missed tier-change webhook: bring the locks in line first.
+  // Best-effort: a reconcile failure must not turn the status read into a 5xx.
+  try {
+    await db.reconcileBaseListLocks(auth.organizationId, skuLimit);
+  } catch (error) {
+    console.error('reconcileBaseListLocks (status) error:', error);
+  }
   const state = await db.getBaseListState(auth.organizationId, tierLevel);
   const status: BaseListStatus = {
     ...state,
@@ -3086,6 +3093,7 @@ async function handleSyncBaseList(request: Request, db: Database, env: Env): Pro
       auth.organizationId,
       parsed.value.marginPct,
     );
+    await db.reconcileBaseListLocks(auth.organizationId, skuLimit);
     return jsonResponse(outcome, 200, env);
   } catch (error) {
     console.error('handleSyncBaseList error:', error);
@@ -3124,6 +3132,7 @@ async function runBaseListAdoption(
     if (outcome.kind === 'SUPPLIER_CONFLICT') {
       return errorResponse('This store already uses a different base-list supplier', 409, env);
     }
+    await db.reconcileBaseListLocks(organizationId, skuLimit);
     const result: AdoptBaseListResult = {
       supplier,
       marginPct,
