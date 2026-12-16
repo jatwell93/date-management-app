@@ -4,9 +4,11 @@ Updated: 2026-12-16 · main at 45ca7b44
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861). Task 4.2 (price sync) is built on branch `feature/factory-add-base-sku-list-4.2` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862). Task 5.1 (lock reconcile) is built on branch `feature/factory-add-base-sku-list-5.1` and awaits the owner's merge.
 
-4.2 adds `POST /api/base-list/sync` (`handleSyncBaseList` in `workers/src/index-minimal.ts`, SQL in `syncBaseListPrices` in `workers/src/base-list-database.ts`). One statement: an optional `marginPct` is written to the organization in a CTE, then untouched products (cost and retail equal the imported snapshot, entry active and priced, not locked) whose new retail or re-estimated cost differs are updated together with both snapshots. The result is `{ marginPct, updated, skippedEdited, retired }`: edited products with an active entry are skipped, products whose entry is retired are counted and left alone. Over plan is refused with 402; an empty body is fine. `getBaseListState` and `GET /api/base-list/status` now also return `priceUpdatesAvailable` (untouched products whose entry `rrp` differs from `base_list_retail_price`). Frontend: `frontend/src/components/BaseListPriceSync.tsx` is a banner at the top of `ProductsPage` (hidden when the count is 0; optional margin field; shows the result summary and reloads the list). The status hook moved to `frontend/src/hooks/useBaseListStatus.ts`, shared with `BaseListTopUp`.
+5.1 adds `reconcileBaseListLocks(organizationId, skuLimit)` to `BaseListDatabase` (`reconcileLocks` in `workers/src/base-list-database.ts`): one statement that counts all the organization's products, locks the excess linked products ordered by entry `base_tier DESC NULLS FIRST, id DESC`, and unlocks the rest, writing only rows whose flag changes. Own products (no `catalogue_entry_id`) are never candidates, so when they alone exceed the limit it locks what it can and the store stays over plan. It returns `{ excess, locked }`. Callers: `runBaseListAdoption` (adopt and top-up) and `handleSyncBaseList` after the write, `handleGetBaseListStatus` before reading state (the missed-webhook safety net), and `processSubscriptionEvent` in `workers/src/stripe/subscription-events.ts` after a subscription sync or cancel, through `reconcileBaseListLocksForTier` (reads `subscription_tiers`, derives the effective tier, resolves the limit). `processSubscriptionEvent` gained an optional `env` (passed by the webhook handler and the Stripe reconciliation job); without it the Stripe step is skipped. There is no new test of the Stripe step itself; the SQL and the handler order are covered.
+
+4.2 added `POST /api/base-list/sync` (`handleSyncBaseList` in `workers/src/index-minimal.ts`, SQL in `syncBaseListPrices` in `workers/src/base-list-database.ts`). One statement: an optional `marginPct` is written to the organization in a CTE, then untouched products (cost and retail equal the imported snapshot, entry active and priced, not locked) whose new retail or re-estimated cost differs are updated together with both snapshots. The result is `{ marginPct, updated, skippedEdited, retired }`: edited products with an active entry are skipped, products whose entry is retired are counted and left alone. Over plan is refused with 402; an empty body is fine. `getBaseListState` and `GET /api/base-list/status` now also return `priceUpdatesAvailable` (untouched products whose entry `rrp` differs from `base_list_retail_price`). Frontend: `frontend/src/components/BaseListPriceSync.tsx` is a banner at the top of `ProductsPage` (hidden when the count is 0; optional margin field; shows the result summary and reloads the list). The status hook moved to `frontend/src/hooks/useBaseListStatus.ts`, shared with `BaseListTopUp`.
 
 4.1 added `POST /api/base-list/top-up` (`handleTopUpBaseList` in `workers/src/index-minimal.ts`). It shares `runBaseListAdoption` with adopt and reuses `adoptBaseList`, so no new SQL: a store with a recorded supplier uses it and its recorded margin (the body is ignored); a store with none must send `supplier` (and optionally `marginPct`), which are then recorded. Over-plan is refused with 402. Frontend: `frontend/src/components/BaseListTopUp.tsx` (reads `/base-list/status`, shows a supplier picker only when none is recorded, button "Add more from the base list", reloads the list) sits at the top of `ProductsPage`.
 
@@ -14,15 +16,15 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Task 5.1 (lock reconcile; extend `workers/src/base-list-database.ts`, call it after adopt, top-up and sync, and from the status read), then 6.1.
+Task 5.2 (locked products leave lookup: enumerate the product read paths the add-expiry flow uses, filter on `NOT locked_over_plan`, add the over-plan banner), then 6.1.
 
 ## Open PRs
 
-- Task 4.2 PR: opened with this handover; check state with `node pr-feedback.js <n>`.
+- Task 5.1 PR: opened with this handover.
 
 ## Waiting on the user
 
-- Merge of the task 4.2 PR.
+- Merge of the task 5.1 PR.
 
 ## Decisions
 

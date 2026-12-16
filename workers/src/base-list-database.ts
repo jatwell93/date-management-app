@@ -1,5 +1,8 @@
 import type { NeonQueryFunction } from '@neondatabase/serverless';
 import { DEFAULT_BASE_LIST_MARGIN_PCT, type BaseListSupplier } from '../../shared/domain/base-list';
+import { deriveSubscriptionAccess, type SubscriptionAccessRow } from './subscription-status';
+import { resolveMaxSkus } from './utils/usage-limits';
+import type { Env } from './types/env';
 
 export interface BaseListState {
   supplier: BaseListSupplier | null;
@@ -36,8 +39,17 @@ export interface SyncBaseListOutcome {
   retired: number;
 }
 
+export interface ReconcileLocksOutcome {
+  /** Live products above the limit (0 when under it). */
+  excess: number;
+  /** Base-list products locked after the reconcile: the excess, or fewer when own products fill the plan. */
+  locked: number;
+}
+
 export interface BaseListDatabase {
   getBaseListState(organizationId: string, tierLevel: number): Promise<BaseListState>;
+  /** Freeze base-list products above `skuLimit` and unfreeze the rest (design decision 6). */
+  reconcileBaseListLocks(organizationId: string, skuLimit: number): Promise<ReconcileLocksOutcome>;
   adoptBaseList(organizationId: string, input: AdoptBaseListWrite): Promise<AdoptBaseListOutcome>;
   /** `marginPct` null keeps the recorded margin (or the default when none is recorded). */
   syncBaseList(organizationId: string, marginPct: number | null): Promise<SyncBaseListOutcome>;
@@ -151,7 +163,74 @@ export function createBaseListDatabase(sql: NeonQueryFunction<false, false>): Ba
     },
 
     syncBaseList: (organizationId, marginPct) => syncBaseListPrices(sql, organizationId, marginPct),
+
+    reconcileBaseListLocks: (organizationId, skuLimit) =>
+      reconcileLocks(sql, organizationId, skuLimit),
   };
+}
+
+/**
+ * Lock reconcile (design decision 6): one statement, so it is atomic.
+ *
+ * `excess` is the live product count (locked ones included) minus the limit. The
+ * `excess` linked products with the highest tier then id are locked (Professional
+ * rows first) and every other product is unlocked. Own products have no
+ * `catalogue_entry_id`, so the join never offers them as candidates; when they
+ * alone exceed the limit, fewer than `excess` rows exist and the store stays
+ * over plan. Only rows whose flag changes are written, so a steady state writes
+ * nothing. Everything is scoped to the organization.
+ */
+async function reconcileLocks(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+  skuLimit: number,
+): Promise<ReconcileLocksOutcome> {
+  const rows = (await sql`
+    WITH excess AS (
+      SELECT GREATEST(COUNT(*)::int - ${skuLimit}::int, 0) AS n
+      FROM products
+      WHERE organization_id = ${organizationId}
+    ),
+    to_lock AS (
+      SELECT p.id
+      FROM products p
+      JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
+      WHERE p.organization_id = ${organizationId}
+      ORDER BY e.base_tier DESC NULLS FIRST, e.id DESC
+      LIMIT (SELECT n FROM excess)
+    ),
+    changed AS (
+      UPDATE products p
+      SET locked_over_plan = (p.id IN (SELECT id FROM to_lock))
+      WHERE p.organization_id = ${organizationId}
+        AND p.locked_over_plan IS DISTINCT FROM (p.id IN (SELECT id FROM to_lock))
+      RETURNING p.id
+    )
+    SELECT (SELECT n FROM excess)::int AS excess,
+           (SELECT COUNT(*) FROM to_lock)::int AS locked
+  `) as Array<Record<string, unknown>>;
+  return { excess: Number(rows[0]?.excess ?? 0), locked: Number(rows[0]?.locked ?? 0) };
+}
+
+/**
+ * Reconcile an organization's locks against the limit of its current tier. Used
+ * where no request resolved the tier already (the Stripe tier-change path).
+ */
+export async function reconcileBaseListLocksForTier(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+  env: Env,
+): Promise<ReconcileLocksOutcome> {
+  const rows = (await sql`
+    SELECT tier_level, status, trial_end_date, current_period_end,
+           cancel_at_period_end, past_due_since
+    FROM subscription_tiers
+    WHERE organization_id = ${organizationId}
+    ORDER BY created_at DESC
+    LIMIT 1
+  `) as SubscriptionAccessRow[];
+  const tier = deriveSubscriptionAccess(rows[0]).effectiveTier;
+  return reconcileLocks(sql, organizationId, resolveMaxSkus(tier, env));
 }
 
 /**

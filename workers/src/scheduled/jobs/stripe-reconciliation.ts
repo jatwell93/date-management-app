@@ -108,6 +108,7 @@ export const stripeReconciliationJob: ScheduledJob = {
             : 'customer.subscription.updated',
           `reconcile:${asOfDate}:${stripeId(stripeSub)}`,
           stripeSub,
+          env,
         );
         applied += 1;
       }),
