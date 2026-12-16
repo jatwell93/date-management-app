@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { baseListTierLevel, parseAdoptBaseListBody } from '../../../shared/domain/base-list';
+import {
+  baseListTierLevel,
+  parseAdoptBaseListBody,
+  parseSyncBaseListBody,
+} from '../../../shared/domain/base-list';
+
+describe('parseSyncBaseListBody', () => {
+  it('keeps the recorded margin when none is sent', () => {
+    expect(parseSyncBaseListBody({})).toEqual({ ok: true, value: { marginPct: null } });
+    expect(parseSyncBaseListBody({ marginPct: null })).toEqual({
+      ok: true,
+      value: { marginPct: null },
+    });
+  });
+
+  it('accepts a whole margin from 0 to 90', () => {
+    expect(parseSyncBaseListBody({ marginPct: 0 })).toEqual({ ok: true, value: { marginPct: 0 } });
+    expect(parseSyncBaseListBody({ marginPct: 90 })).toEqual({
+      ok: true,
+      value: { marginPct: 90 },
+    });
+  });
+
+  it.each([91, -1, 12.5, '30', NaN])('rejects margin %s', (marginPct) => {
+    expect(parseSyncBaseListBody({ marginPct }).ok).toBe(false);
+  });
+});
 
 describe('parseAdoptBaseListBody', () => {
   it('defaults the margin to 35', () => {

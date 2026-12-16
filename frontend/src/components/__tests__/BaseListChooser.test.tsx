@@ -22,6 +22,7 @@ const status: BaseListStatus = {
   productCount: 0,
   skuLimit: 500,
   overPlan: false,
+  priceUpdatesAvailable: 0,
   availableBySupplier: { API: 480, SIGMA: 620, CH2: 10 },
 };
 

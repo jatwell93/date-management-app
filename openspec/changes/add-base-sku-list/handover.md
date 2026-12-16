@@ -1,26 +1,28 @@
 # Handover: add-base-sku-list
 
-Updated: 2026-12-15 · main at 356f48c2
+Updated: 2026-12-16 · main at 45ca7b44
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860). Task 4.1 (top-up) is built on branch `feature/factory-add-base-sku-list-4.1` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861). Task 4.2 (price sync) is built on branch `feature/factory-add-base-sku-list-4.2` and awaits the owner's merge.
 
-4.1 adds `POST /api/base-list/top-up` (`handleTopUpBaseList` in `workers/src/index-minimal.ts`). It shares `runBaseListAdoption` with adopt and reuses `adoptBaseList`, so no new SQL: a store with a recorded supplier uses it and its recorded margin (the body is ignored); a store with none must send `supplier` (and optionally `marginPct`), which are then recorded. Over-plan is refused with 402. Frontend: `frontend/src/components/BaseListTopUp.tsx` (reads `/base-list/status`, shows a supplier picker only when none is recorded, button "Add more from the base list", reloads the list) sits at the top of `ProductsPage`.
+4.2 adds `POST /api/base-list/sync` (`handleSyncBaseList` in `workers/src/index-minimal.ts`, SQL in `syncBaseListPrices` in `workers/src/base-list-database.ts`). One statement: an optional `marginPct` is written to the organization in a CTE, then untouched products (cost and retail equal the imported snapshot, entry active and priced, not locked) whose new retail or re-estimated cost differs are updated together with both snapshots. The result is `{ marginPct, updated, skippedEdited, retired }`: edited products with an active entry are skipped, products whose entry is retired are counted and left alone. Over plan is refused with 402; an empty body is fine. `getBaseListState` and `GET /api/base-list/status` now also return `priceUpdatesAvailable` (untouched products whose entry `rrp` differs from `base_list_retail_price`). Frontend: `frontend/src/components/BaseListPriceSync.tsx` is a banner at the top of `ProductsPage` (hidden when the count is 0; optional margin field; shows the result summary and reloads the list). The status hook moved to `frontend/src/hooks/useBaseListStatus.ts`, shared with `BaseListTopUp`.
+
+4.1 added `POST /api/base-list/top-up` (`handleTopUpBaseList` in `workers/src/index-minimal.ts`). It shares `runBaseListAdoption` with adopt and reuses `adoptBaseList`, so no new SQL: a store with a recorded supplier uses it and its recorded margin (the body is ignored); a store with none must send `supplier` (and optionally `marginPct`), which are then recorded. Over-plan is refused with 402. Frontend: `frontend/src/components/BaseListTopUp.tsx` (reads `/base-list/status`, shows a supplier picker only when none is recorded, button "Add more from the base list", reloads the list) sits at the top of `ProductsPage`.
 
 3.4 added `frontend/src/pages/ProductsPage.tsx` (lists `GET /api/products?limit=100`; an "Estimated" badge shows while `costPrice` equals `baseListCostPrice`; an inline "Edit cost" calls `PUT /api/products/:id` with `{ costPrice }` and drops the badge locally). Route `/products` (admin routes block in `App.tsx`), nav link "Products" in `AppNav.tsx` (admin manage list), and a "View products" link in the chooser's done state. Worker: `findProducts` in `workers/src/database.ts` now returns `baseListCostPrice` (both the search and plain query); tests in `database.tenant-isolation.pglite.node.test.ts`. The list shows the first 100 products only (no paging or search yet).
 
 ## Next
 
-Task 4.2 (price sync route, banner on the products page; put it beside `BaseListTopUp`), then 5.1 and 6.1.
+Task 5.1 (lock reconcile; extend `workers/src/base-list-database.ts`, call it after adopt, top-up and sync, and from the status read), then 6.1.
 
 ## Open PRs
 
-- Task 4.1 PR: opened with this handover; check state with `node pr-feedback.js <n>`.
+- Task 4.2 PR: opened with this handover; check state with `node pr-feedback.js <n>`.
 
 ## Waiting on the user
 
-- Merge of the task 4.1 PR.
+- Merge of the task 4.2 PR.
 
 ## Decisions
 
@@ -39,4 +41,5 @@ Task 4.2 (price sync route, banner on the products page; put it beside `BaseList
 - The `react-hooks/set-state-in-effect` lint rule flags a `load()` helper called from an effect; define the async loader inside the effect with a `cancelled` flag (see `ProductsPage.tsx`, `DashboardPage.tsx`).
 - Postgres `numeric` columns can reach the frontend as strings; compare with `Number(...)` (`isEstimatedCost`).
 - `StorageQuotaWarning.test.tsx` "returns focus..." failed once and passed on rerun: a flake unrelated to this change.
+- Sync and the "new prices" count compare floats with `IS NOT DISTINCT FROM` against the snapshot columns; the re-estimate uses the same `ROUND(rrp::numeric * (100 - m) / 100, 2)::float8` expression as adoption, so an untouched product on an unchanged price and margin is a no-op.
 - Frontend type check is `npm run type-check --prefix frontend`.
