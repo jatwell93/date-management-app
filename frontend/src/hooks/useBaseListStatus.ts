@@ -3,6 +3,9 @@ import type { BaseListStatus } from '@shared/base-list';
 import { apiService } from '../lib/api.service';
 import { useFreshApiToken } from './useFreshApiToken';
 
+export const OVER_PLAN_MESSAGE =
+  'Your store holds more products than your plan allows. Remove products or upgrade first.';
+
 /**
  * The store's base-list status for the products page extras (top-up button, price
  * banner). A failed load leaves `status` null: the extras simply stay hidden.
@@ -14,6 +17,9 @@ export function useBaseListStatus(token: string | null) {
     () => setStatus((prev) => (prev ? { ...prev, overPlan: true } : prev)),
     [],
   );
+
+  const [reloads, setReloads] = useState(0);
+  const refresh = useCallback(() => setReloads((count) => count + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,7 +36,7 @@ export function useBaseListStatus(token: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [getFreshApiToken]);
+  }, [getFreshApiToken, reloads]);
 
-  return { status, getFreshApiToken, markOverPlan };
+  return { status, getFreshApiToken, markOverPlan, refresh };
 }

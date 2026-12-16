@@ -1,8 +1,5 @@
 import type { NeonQueryFunction } from '@neondatabase/serverless';
-import {
-  DEFAULT_BASE_LIST_MARGIN_PCT,
-  type BaseListSupplier,
-} from '../../shared/domain/base-list';
+import { DEFAULT_BASE_LIST_MARGIN_PCT, type BaseListSupplier } from '../../shared/domain/base-list';
 
 export interface BaseListState {
   supplier: BaseListSupplier | null;
@@ -75,7 +72,9 @@ async function readBaseListState(
                   AND NOT p.locked_over_plan
                   AND p.cost_price IS NOT DISTINCT FROM p.base_list_cost_price
                   AND p.retail_price IS NOT DISTINCT FROM p.base_list_retail_price
-                  AND pe.rrp IS DISTINCT FROM p.base_list_retail_price) AS "priceUpdates",
+                  AND (pe.rrp IS DISTINCT FROM p.base_list_retail_price
+                    OR ROUND(pe.rrp::numeric * (100 - COALESCE(o.base_list_margin_pct, ${DEFAULT_BASE_LIST_MARGIN_PCT}::int)) / 100, 2)::float8
+                       IS DISTINCT FROM p.base_list_cost_price)) AS "priceUpdates",
                COUNT(e.id) FILTER (WHERE e.api_sku IS NOT NULL AND e.api_sku <> '')::int AS "api",
                COUNT(e.id) FILTER (WHERE e.sigma_sku IS NOT NULL AND e.sigma_sku <> '')::int AS "sigma",
                COUNT(e.id) FILTER (WHERE e.ch2_sku IS NOT NULL AND e.ch2_sku <> '')::int AS "ch2"
@@ -204,6 +203,7 @@ async function syncBaseListPrices(
               JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
              WHERE p.organization_id = ${organizationId}
                AND e.retired_at IS NULL
+               AND NOT p.locked_over_plan
                AND (p.cost_price IS DISTINCT FROM p.base_list_cost_price
                  OR p.retail_price IS DISTINCT FROM p.base_list_retail_price))::int
              AS "skippedEdited",

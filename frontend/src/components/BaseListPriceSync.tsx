@@ -1,8 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import type { BaseListStatus, SyncBaseListResult } from '@shared/base-list';
+import {
+  MAX_BASE_LIST_MARGIN_PCT,
+  type BaseListStatus,
+  type SyncBaseListResult,
+} from '@shared/base-list';
 import { Button } from './ui/button';
 import { apiService } from '../lib/api.service';
-import { useBaseListStatus } from '../hooks/useBaseListStatus';
+import { OVER_PLAN_MESSAGE, useBaseListStatus } from '../hooks/useBaseListStatus';
 import type { useFreshApiToken } from '../hooks/useFreshApiToken';
 
 interface BaseListPriceSyncProps {
@@ -10,9 +14,6 @@ interface BaseListPriceSyncProps {
   /** Called after a sync succeeds, so the page can reload its list. */
   onSynced?: () => void;
 }
-
-const OVER_PLAN_MESSAGE =
-  'Your store holds more products than your plan allows. Remove products or upgrade first.';
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
@@ -35,7 +36,7 @@ function parseMarginText(text: string): number | null {
   if (trimmed === '') return null;
   if (!/^\d{1,2}$/.test(trimmed)) return Number.NaN;
   const value = Number(trimmed);
-  return value <= 90 ? value : Number.NaN;
+  return value <= MAX_BASE_LIST_MARGIN_PCT ? value : Number.NaN;
 }
 
 function useSync(getFreshApiToken: ReturnType<typeof useFreshApiToken>, onSynced?: () => void) {
@@ -103,8 +104,12 @@ function SyncControls({
  * not edited, and reports what it did.
  */
 export function BaseListPriceSync({ token, onSynced }: BaseListPriceSyncProps) {
-  const { status, getFreshApiToken } = useBaseListStatus(token);
-  const sync = useSync(getFreshApiToken, onSynced);
+  const { status, getFreshApiToken, refresh } = useBaseListStatus(token);
+  const handleSynced = useCallback(() => {
+    refresh();
+    onSynced?.();
+  }, [refresh, onSynced]);
+  const sync = useSync(getFreshApiToken, handleSynced);
 
   if (sync.result) {
     return (

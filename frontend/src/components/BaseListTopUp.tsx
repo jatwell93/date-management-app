@@ -8,7 +8,7 @@ import {
 import { Button } from './ui/button';
 import { apiService } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
-import { useBaseListStatus } from '../hooks/useBaseListStatus';
+import { OVER_PLAN_MESSAGE, useBaseListStatus } from '../hooks/useBaseListStatus';
 
 interface BaseListTopUpProps {
   token: string | null;
@@ -58,9 +58,6 @@ function SupplierSelect({
     </>
   );
 }
-
-const OVER_PLAN_MESSAGE =
-  'Your store holds more products than your plan allows. Remove products or upgrade first.';
 
 function TopUpFeedback({ error, message }: { error: string | null; message: string | null }) {
   return (
