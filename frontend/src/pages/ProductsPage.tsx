@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { BaseListPriceSync } from '../components/BaseListPriceSync';
 import { BaseListTopUp } from '../components/BaseListTopUp';
+import { OverPlanBanner } from '../components/OverPlanBanner';
 import { apiService } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
@@ -237,6 +238,7 @@ export function ProductsPage({ token }: ProductsPageProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <OverPlanBanner token={token} />
           <BaseListPriceSync token={token} onSynced={reload} />
           <BaseListTopUp token={token} onToppedUp={reload} />
           {error ? (

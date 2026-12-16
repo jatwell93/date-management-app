@@ -96,7 +96,7 @@ describe('GET /api/products', () => {
       offset: 10,
     });
     expect(findProducts).toHaveBeenCalledWith('org_123', { search: 'tom', limit: 5, offset: 10 });
-    expect(countProducts).toHaveBeenCalledWith('org_123', 'tom');
+    expect(countProducts).toHaveBeenCalledWith('org_123', 'tom', true);
   });
 
   it('defaults to the first 100 products when no paging is given', async () => {
