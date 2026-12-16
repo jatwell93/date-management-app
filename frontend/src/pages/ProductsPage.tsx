@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
+import { BaseListTopUp } from '../components/BaseListTopUp';
 import { apiService } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
@@ -48,6 +49,8 @@ function useProducts(token: string | null) {
   const [products, setProducts] = useState<ProductRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +59,7 @@ function useProducts(token: string | null) {
         const authToken = await getFreshApiToken('products-list');
         const data = await apiService.get<ProductListResponse>('/products?limit=100', authToken);
         if (cancelled) return;
+        setError(null);
         setProducts(data.products);
         setTotal(data.total);
       } catch (err: unknown) {
@@ -67,7 +71,7 @@ function useProducts(token: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [getFreshApiToken]);
+  }, [getFreshApiToken, reloadKey]);
 
   const saveCost = useCallback(
     async (id: number, costPrice: number) => {
@@ -79,7 +83,7 @@ function useProducts(token: string | null) {
     [getFreshApiToken],
   );
 
-  return { products, total, error, saveCost };
+  return { products, total, error, saveCost, reload };
 }
 
 function parseCost(text: string): number | null {
@@ -221,7 +225,7 @@ function ProductList({
 }
 
 export function ProductsPage({ token }: ProductsPageProps) {
-  const { products, total, error, saveCost } = useProducts(token);
+  const { products, total, error, saveCost, reload } = useProducts(token);
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 p-4">
@@ -231,7 +235,8 @@ export function ProductsPage({ token }: ProductsPageProps) {
             <h1>Products</h1>
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <BaseListTopUp token={token} onToppedUp={reload} />
           {error ? (
             <p role="alert" className="text-sm text-semantic-critical">
               {error}

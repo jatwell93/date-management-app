@@ -238,6 +238,84 @@ describe('POST /api/base-list/adopt', () => {
   });
 });
 
+describe('POST /api/base-list/top-up', () => {
+  const recorded = { ...emptyState, supplier: 'CH2', marginPct: 50, productCount: 10 };
+
+  it('uses the recorded supplier and margin and ignores the body', async () => {
+    const adoptBaseList = vi.fn().mockResolvedValue(success);
+    const getBaseListState = vi.fn().mockResolvedValue(recorded);
+
+    const response = await send(
+      'POST',
+      '/api/base-list/top-up',
+      database({ adoptBaseList, getBaseListState }, { tier: 'starter' }),
+      { supplier: 'API', marginPct: 10 },
+    );
+
+    expect(response?.status).toBe(200);
+    expect(adoptBaseList).toHaveBeenCalledWith('org_123', {
+      supplier: 'CH2',
+      marginPct: 50,
+      tierLevel: 2,
+      room: 4990,
+    });
+  });
+
+  it('takes the supplier and margin from the body when none is recorded', async () => {
+    const adoptBaseList = vi.fn().mockResolvedValue(success);
+
+    await send('POST', '/api/base-list/top-up', database({ adoptBaseList }), {
+      supplier: 'sigma',
+      marginPct: 40,
+    });
+
+    expect(adoptBaseList).toHaveBeenCalledWith(
+      'org_123',
+      expect.objectContaining({ supplier: 'SIGMA', marginPct: 40 }),
+    );
+  });
+
+  it('asks for a supplier when none is recorded or sent', async () => {
+    const adoptBaseList = vi.fn();
+
+    const response = await send('POST', '/api/base-list/top-up', database({ adoptBaseList }), {});
+
+    expect(response?.status).toBe(400);
+    expect(adoptBaseList).not.toHaveBeenCalled();
+  });
+
+  it('refuses while the store holds more than its plan allows', async () => {
+    const adoptBaseList = vi.fn();
+    const getBaseListState = vi.fn().mockResolvedValue({ ...recorded, productCount: 501 });
+
+    const response = await send(
+      'POST',
+      '/api/base-list/top-up',
+      database({ adoptBaseList, getBaseListState }),
+      {},
+    );
+
+    expect(response?.status).toBe(402);
+    expect(adoptBaseList).not.toHaveBeenCalled();
+  });
+
+  it('refuses a team member without touching data', async () => {
+    const adoptBaseList = vi.fn();
+    const getBaseListState = vi.fn();
+
+    const response = await send(
+      'POST',
+      '/api/base-list/top-up',
+      database({ adoptBaseList, getBaseListState }, { role: 'team_member' }),
+      {},
+    );
+
+    expect(response?.status).toBe(403);
+    expect(adoptBaseList).not.toHaveBeenCalled();
+    expect(getBaseListState).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /api/base-list/status', () => {
   it('reports the store, its tier and whether it is over plan', async () => {
     const getBaseListState = vi.fn().mockResolvedValue({

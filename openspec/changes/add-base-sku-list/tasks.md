@@ -45,7 +45,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
 
 ## Grow and refresh
 
-- [ ] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a button on the products page from 3.4. It uses the recorded supplier and margin, works for stores that began with their own list, and records the supplier and margin when none is set.
+- [x] 4.1 Top-up after an upgrade (#822): Worker route `POST /api/base-list/top-up` and a button on the products page from 3.4. It uses the recorded supplier and margin, works for stores that began with their own list, and records the supplier and margin when none is set.
       Blocked by: 3.1, 3.4.
       Demo: upgrading a Free store to Starter and topping up adds the Starter rows and leaves the Free products unchanged.
       Acceptance: pglite tests cover the upgrade top-up, an own-list store topping up, a refusal while over plan, and tenant isolation (mutation-verified); `npm run test:frontend:diff` passes for the button.

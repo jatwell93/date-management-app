@@ -8,7 +8,7 @@ vi.mock('../../hooks/useFreshApiToken', () => {
 });
 
 vi.mock('../../lib/api.service', () => ({
-  apiService: { get: vi.fn(), put: vi.fn() },
+  apiService: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
 }));
 
 const imported = {
@@ -93,6 +93,24 @@ describe('ProductsPage', () => {
     render(<ProductsPage token="t" />);
 
     expect(await screen.findByText(/no products yet/i)).toBeInTheDocument();
+  });
+
+  it('offers the base-list top-up and reloads the list after it', async () => {
+    vi.mocked(apiService.get).mockImplementation(async (path: string) =>
+      path === '/base-list/status'
+        ? { supplier: 'SIGMA', overPlan: false }
+        : { products: [imported], total: 1 },
+    );
+    vi.mocked(apiService.post).mockResolvedValue({ imported: 1, limitReached: false });
+    render(<ProductsPage token="t" />);
+
+    await screen.findAllByRole('listitem');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add more from the base list' }));
+
+    await screen.findByRole('status');
+    const listCalls = () =>
+      vi.mocked(apiService.get).mock.calls.filter(([path]) => String(path).startsWith('/products'));
+    await waitFor(() => expect(listCalls()).toHaveLength(2));
   });
 
   it('shows an error when the list cannot be loaded', async () => {
