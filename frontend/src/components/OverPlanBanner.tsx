@@ -8,8 +8,15 @@ const countFormatter = new Intl.NumberFormat('en-AU');
  * are then frozen: they no longer appear in search or scanning, though their
  * existing expiries stay visible. Nothing is deleted.
  */
-export function OverPlanBanner({ token }: { token: string | null }) {
-  const { status } = useBaseListStatus(token);
+export function OverPlanBanner({
+  token,
+  refreshKey,
+}: {
+  token: string | null;
+  /** Changes when the page reloads (e.g. after a top-up), so the status is refetched. */
+  refreshKey?: number;
+}) {
+  const { status } = useBaseListStatus(token, refreshKey);
   if (!status?.overPlan) return null;
   return (
     <section

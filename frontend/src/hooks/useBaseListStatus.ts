@@ -10,7 +10,7 @@ export const OVER_PLAN_MESSAGE =
  * The store's base-list status for the products page extras (top-up button, price
  * banner). A failed load leaves `status` null: the extras simply stay hidden.
  */
-export function useBaseListStatus(token: string | null) {
+export function useBaseListStatus(token: string | null, refreshKey = 0) {
   const getFreshApiToken = useFreshApiToken(token);
   const [status, setStatus] = useState<BaseListStatus | null>(null);
   const markOverPlan = useCallback(
@@ -36,7 +36,7 @@ export function useBaseListStatus(token: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [getFreshApiToken, reloads]);
+  }, [getFreshApiToken, reloads, refreshKey]);
 
   return { status, getFreshApiToken, markOverPlan, refresh };
 }

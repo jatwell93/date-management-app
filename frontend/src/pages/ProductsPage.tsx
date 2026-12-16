@@ -85,7 +85,7 @@ function useProducts(token: string | null) {
     [getFreshApiToken],
   );
 
-  return { products, total, error, saveCost, reload };
+  return { products, total, error, saveCost, reload, reloadKey };
 }
 
 function parseCost(text: string): number | null {
@@ -227,7 +227,7 @@ function ProductList({
 }
 
 export function ProductsPage({ token }: ProductsPageProps) {
-  const { products, total, error, saveCost, reload } = useProducts(token);
+  const { products, total, error, saveCost, reload, reloadKey } = useProducts(token);
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 p-4">
@@ -238,7 +238,7 @@ export function ProductsPage({ token }: ProductsPageProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <OverPlanBanner token={token} />
+          <OverPlanBanner token={token} refreshKey={reloadKey} />
           <BaseListPriceSync token={token} onSynced={reload} />
           <BaseListTopUp token={token} onToppedUp={reload} />
           {error ? (
