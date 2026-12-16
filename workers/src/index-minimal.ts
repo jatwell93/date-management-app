@@ -1139,7 +1139,7 @@ async function handleGetProducts(request: Request, db: Database, env: Env): Prom
 
   const [products, total] = await Promise.all([
     db.findProducts(auth.organizationId, { search, limit, offset }),
-    db.countProducts(auth.organizationId, search),
+    db.countProducts(auth.organizationId, search, true),
   ]);
 
   return jsonResponse({ products, total, limit, offset }, 200, env);
@@ -3400,7 +3400,10 @@ async function handleGetInventoryByBarcode(
   }
 
   const barcode = decodeURIComponent(match[1]);
-  const product = await db.findProductByBarcode(auth.organizationId, barcode);
+  // A product locked over plan still resolves here: its existing expiries stay visible.
+  const product = await db.findProductByBarcode(auth.organizationId, barcode, {
+    includeLocked: true,
+  });
   if (!product) {
     return errorResponse('Product not found', 404, env);
   }

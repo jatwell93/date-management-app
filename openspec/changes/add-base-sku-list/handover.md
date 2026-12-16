@@ -4,7 +4,9 @@ Updated: 2026-12-16 · main at 45ca7b44
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862). Task 5.1 (lock reconcile) is built on branch `feature/factory-add-base-sku-list-5.1` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863). Task 5.2 is built on branch `feature/factory-add-base-sku-list-5.2` and awaits the owner's merge.
+
+5.2 filters `NOT locked_over_plan` in `workers/src/database.ts`: `findProducts` (list and search), `findProductByBarcode`, `findProductBySku`, and `countProducts` only when its new third argument `visibleOnly` is true (`handleGetProducts` passes it; export-excess still counts every product against the plan). `findProductByBarcode` takes `{ includeLocked: true }`, which `handleGetInventoryByBarcode` uses so a locked product's existing expiries still resolve. `findProductById` and `findInventoryItemsByProductId` are unchanged. New `frontend/src/components/OverPlanBanner.tsx` (shown on `ProductsPage` when `status.overPlan`) explains the freeze. Tests: `workers/src/database.locked-products.pglite.node.test.ts`, `OverPlanBanner.test.tsx`. Not changed: `POST /api/inventory-items` does not reject a locked product id, and `POST /api/products` still collides on the barcode of a locked product (unique constraint). The handler test edits (`product-read-create-handlers.test.ts`, `inventory-item-handlers.test.ts`) could not be run here (the runner denied `npm test`); `test:db`, workers typecheck, lint and `test:frontend:diff` passed.
 
 5.1 adds `reconcileBaseListLocks(organizationId, skuLimit)` to `BaseListDatabase` (`reconcileLocks` in `workers/src/base-list-database.ts`): one statement that counts all the organization's products, locks the excess linked products ordered by entry `base_tier DESC NULLS FIRST, id DESC`, and unlocks the rest, writing only rows whose flag changes. Own products (no `catalogue_entry_id`) are never candidates, so when they alone exceed the limit it locks what it can and the store stays over plan. It returns `{ excess, locked }`. Callers: `runBaseListAdoption` (adopt and top-up) and `handleSyncBaseList` after the write, `handleGetBaseListStatus` before reading state (the missed-webhook safety net), and `processSubscriptionEvent` in `workers/src/stripe/subscription-events.ts` after a subscription sync or cancel, through `reconcileBaseListLocksForTier` (reads `subscription_tiers`, derives the effective tier, resolves the limit). `processSubscriptionEvent` gained an optional `env` (passed by the webhook handler and the Stripe reconciliation job); without it the Stripe step is skipped. There is no new test of the Stripe step itself; the SQL and the handler order are covered.
 
@@ -16,15 +18,15 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Task 5.2 (locked products leave lookup: enumerate the product read paths the add-expiry flow uses, filter on `NOT locked_over_plan`, add the over-plan banner), then 6.1.
+Task 6.1 (store-area starter set), then 7.1.
 
 ## Open PRs
 
-- Task 5.1 PR: opened with this handover.
+- Task 5.2 PR: opened with this handover.
 
 ## Waiting on the user
 
-- Merge of the task 5.1 PR.
+- Merge of the task 5.2 PR.
 
 ## Decisions
 

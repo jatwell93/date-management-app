@@ -60,7 +60,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
       Blocked by: 3.1.
       Demo: downgrading a Professional org holding every list product to Free leaves only Free-row products unlocked, with nothing deleted.
       Acceptance: pglite tests cover the lock count and tier-then-id order (Professional rows locked first), own products never locked, upgrade clearing locks, own products alone over the limit, and recovery from a missed webhook through the status read.
-- [ ] 5.2 Locked products leave lookup (#825): exclude them from product search, barcode lookup for the add-expiry flow and the product list, while existing `inventory_items` still resolve. First enumerate every product read path the add-expiry flow uses and list it in the PR description. Add an over-plan banner that explains the freeze and the options.
+- [x] 5.2 Locked products leave lookup (#825): exclude them from product search, barcode lookup for the add-expiry flow and the product list, while existing `inventory_items` still resolve. First enumerate every product read path the add-expiry flow uses and list it in the PR description. Add an over-plan banner that explains the freeze and the options.
       Blocked by: 5.1.
       Demo: a locked product cannot be found when adding an expiry, but its existing expiries are still listed.
       Acceptance: a pglite or handler test per read path (mutation-verified by removing the lock predicate), a test that expiries on locked products stay visible, and a banner component test under `npm run test:frontend:diff`.
