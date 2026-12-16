@@ -36,7 +36,27 @@ export interface AdoptBaseListResult {
   limitReached: boolean;
 }
 
+/** What a sync request may carry: an optional new margin, applied before the sync. */
+export interface SyncBaseListInput {
+  marginPct: number | null;
+}
+
+export type ParseSyncResult = { ok: true; value: SyncBaseListInput } | { ok: false; error: string };
+
+export interface SyncBaseListResult {
+  /** The margin costs were estimated at (the recorded one, or the default). */
+  marginPct: number;
+  /** Untouched products whose retail price and estimated cost were refreshed. */
+  updated: number;
+  /** Products the store edited, left alone. */
+  skippedEdited: number;
+  /** Products whose catalogue entry was retired, left alone. */
+  retired: number;
+}
+
 export interface BaseListStatus {
+  /** Untouched base-list products whose catalogue entry has a newer retail price. */
+  priceUpdatesAvailable: number;
   supplier: BaseListSupplier | null;
   marginPct: number | null;
   adoptedAt: string | null;
@@ -80,6 +100,21 @@ function parseMargin(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isInteger(value)) return null;
   if (value < MIN_BASE_LIST_MARGIN_PCT || value > MAX_BASE_LIST_MARGIN_PCT) return null;
   return value;
+}
+
+/** Validate a sync request body: `marginPct` is optional, and null leaves the margin as recorded. */
+export function parseSyncBaseListBody(body: Record<string, unknown>): ParseSyncResult {
+  if (body.marginPct === undefined || body.marginPct === null) {
+    return { ok: true, value: { marginPct: null } };
+  }
+  const marginPct = parseMargin(body.marginPct);
+  if (marginPct === null) {
+    return {
+      ok: false,
+      error: `marginPct must be a whole number from ${MIN_BASE_LIST_MARGIN_PCT} to ${MAX_BASE_LIST_MARGIN_PCT}`,
+    };
+  }
+  return { ok: true, value: { marginPct } };
 }
 
 /**

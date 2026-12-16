@@ -1,11 +1,13 @@
 import type { NeonQueryFunction } from '@neondatabase/serverless';
-import type { BaseListSupplier } from '../../shared/domain/base-list';
+import { DEFAULT_BASE_LIST_MARGIN_PCT, type BaseListSupplier } from '../../shared/domain/base-list';
 
 export interface BaseListState {
   supplier: BaseListSupplier | null;
   marginPct: number | null;
   adoptedAt: string | null;
   productCount: number;
+  /** Untouched products whose catalogue entry now has a different retail price. */
+  priceUpdatesAvailable: number;
   availableBySupplier: Record<BaseListSupplier, number>;
 }
 
@@ -27,9 +29,18 @@ export type AdoptBaseListOutcome =
       skippedLimit: number;
     };
 
+export interface SyncBaseListOutcome {
+  marginPct: number;
+  updated: number;
+  skippedEdited: number;
+  retired: number;
+}
+
 export interface BaseListDatabase {
   getBaseListState(organizationId: string, tierLevel: number): Promise<BaseListState>;
   adoptBaseList(organizationId: string, input: AdoptBaseListWrite): Promise<AdoptBaseListOutcome>;
+  /** `marginPct` null keeps the recorded margin (or the default when none is recorded). */
+  syncBaseList(organizationId: string, marginPct: number | null): Promise<SyncBaseListOutcome>;
 }
 
 function toIsoStringOrNull(value: unknown): string | null {
@@ -52,6 +63,18 @@ async function readBaseListState(
                o.base_list_margin_pct AS "marginPct",
                o.base_list_adopted_at AS "adoptedAt",
                (SELECT COUNT(*)::int FROM products p WHERE p.organization_id = o.id) AS "productCount",
+               (SELECT COUNT(*)::int
+                FROM products p
+                JOIN master_catalogue_entries pe ON pe.id = p.catalogue_entry_id
+                WHERE p.organization_id = o.id
+                  AND pe.retired_at IS NULL
+                  AND pe.rrp IS NOT NULL
+                  AND NOT p.locked_over_plan
+                  AND p.cost_price IS NOT DISTINCT FROM p.base_list_cost_price
+                  AND p.retail_price IS NOT DISTINCT FROM p.base_list_retail_price
+                  AND (pe.rrp IS DISTINCT FROM p.base_list_retail_price
+                    OR ROUND(pe.rrp::numeric * (100 - COALESCE(o.base_list_margin_pct, ${DEFAULT_BASE_LIST_MARGIN_PCT}::int)) / 100, 2)::float8
+                       IS DISTINCT FROM p.base_list_cost_price)) AS "priceUpdates",
                COUNT(e.id) FILTER (WHERE e.api_sku IS NOT NULL AND e.api_sku <> '')::int AS "api",
                COUNT(e.id) FILTER (WHERE e.sigma_sku IS NOT NULL AND e.sigma_sku <> '')::int AS "sigma",
                COUNT(e.id) FILTER (WHERE e.ch2_sku IS NOT NULL AND e.ch2_sku <> '')::int AS "ch2"
@@ -70,6 +93,7 @@ async function readBaseListState(
     marginPct: row.marginPct == null ? null : Number(row.marginPct),
     adoptedAt: toIsoStringOrNull(row.adoptedAt),
     productCount: Number(row.productCount ?? 0),
+    priceUpdatesAvailable: Number(row.priceUpdates ?? 0),
     availableBySupplier: {
       API: Number(row.api ?? 0),
       SIGMA: Number(row.sigma ?? 0),
@@ -125,6 +149,76 @@ export function createBaseListDatabase(sql: NeonQueryFunction<false, false>): Ba
         skippedLimit: Number(rows[0]?.skippedLimit ?? 0),
       };
     },
+
+    syncBaseList: (organizationId, marginPct) => syncBaseListPrices(sql, organizationId, marginPct),
+  };
+}
+
+/**
+ * Price sync (design decision 5): one statement. The optional margin is written
+ * to the organization first (same statement, so a failure leaves both unchanged)
+ * and the untouched products are re-estimated at it.
+ *
+ * "Untouched" means cost and retail still equal the imported snapshot. Only
+ * products whose new retail or cost would differ are written, so an untouched
+ * product on an unchanged price is neither updated nor counted. Edited products
+ * with an active entry are counted as skipped, products whose entry is retired
+ * as retired; neither is written. Every read and write is scoped to the
+ * organization.
+ */
+async function syncBaseListPrices(
+  sql: NeonQueryFunction<false, false>,
+  organizationId: string,
+  marginPct: number | null,
+): Promise<SyncBaseListOutcome> {
+  const rows = (await sql`
+    WITH org AS (
+      UPDATE organizations
+      SET base_list_margin_pct = COALESCE(${marginPct}::int, base_list_margin_pct)
+      WHERE id = ${organizationId}
+      RETURNING COALESCE(base_list_margin_pct, ${DEFAULT_BASE_LIST_MARGIN_PCT}::int) AS margin
+    ),
+    updated AS (
+      UPDATE products p
+      SET retail_price = e.rrp,
+          cost_price = ROUND(e.rrp::numeric * (100 - org.margin) / 100, 2)::float8,
+          base_list_retail_price = e.rrp,
+          base_list_cost_price = ROUND(e.rrp::numeric * (100 - org.margin) / 100, 2)::float8,
+          updated_at = NOW()
+      FROM master_catalogue_entries e, org
+      WHERE p.organization_id = ${organizationId}
+        AND e.id = p.catalogue_entry_id
+        AND e.retired_at IS NULL
+        AND e.rrp IS NOT NULL
+        AND NOT p.locked_over_plan
+        AND p.cost_price IS NOT DISTINCT FROM p.base_list_cost_price
+        AND p.retail_price IS NOT DISTINCT FROM p.base_list_retail_price
+        AND (e.rrp IS DISTINCT FROM p.base_list_retail_price
+          OR ROUND(e.rrp::numeric * (100 - org.margin) / 100, 2)::float8
+             IS DISTINCT FROM p.base_list_cost_price)
+      RETURNING p.id
+    )
+    SELECT (SELECT COUNT(*) FROM updated)::int AS updated,
+           (SELECT COUNT(*) FROM products p
+              JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
+             WHERE p.organization_id = ${organizationId}
+               AND e.retired_at IS NULL
+               AND NOT p.locked_over_plan
+               AND (p.cost_price IS DISTINCT FROM p.base_list_cost_price
+                 OR p.retail_price IS DISTINCT FROM p.base_list_retail_price))::int
+             AS "skippedEdited",
+           (SELECT COUNT(*) FROM products p
+              JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
+             WHERE p.organization_id = ${organizationId}
+               AND e.retired_at IS NOT NULL)::int AS retired,
+           (SELECT margin FROM org) AS margin
+  `) as Array<Record<string, unknown>>;
+  const row = rows[0] ?? {};
+  return {
+    marginPct: Number(row.margin ?? DEFAULT_BASE_LIST_MARGIN_PCT),
+    updated: Number(row.updated ?? 0),
+    skippedEdited: Number(row.skippedEdited ?? 0),
+    retired: Number(row.retired ?? 0),
   };
 }
 

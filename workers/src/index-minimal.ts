@@ -116,9 +116,11 @@ import {
   DEFAULT_BASE_LIST_MARGIN_PCT,
   baseListTierLevel,
   parseAdoptBaseListBody,
+  parseSyncBaseListBody,
   type AdoptBaseListResult,
   type BaseListStatus,
   type ParseAdoptResult,
+  type SyncBaseListResult,
 } from '../../shared/domain/base-list';
 import type { BaseListState } from './base-list-database';
 import { OPEN_CLAIM_STATUSES, SETTLED_CLAIM_STATUSES } from '../../shared/domain/credit-claim';
@@ -351,6 +353,7 @@ export const MINIMAL_API_ROUTES: MinimalApiRoute[] = [
   ['DELETE', RE_PRODUCT_ID, handleDeleteProduct, 'path'],
   ['POST', '/api/base-list/adopt', handleAdoptBaseList],
   ['POST', '/api/base-list/top-up', handleTopUpBaseList],
+  ['POST', '/api/base-list/sync', handleSyncBaseList],
   ['GET', '/api/base-list/status', handleGetBaseListStatus],
   ['GET', '/api/inventory-items', handleGetInventory],
   ['POST', '/api/inventory-items', handleCreateInventoryItem],
@@ -3050,6 +3053,44 @@ async function handleTopUpBaseList(request: Request, db: Database, env: Env): Pr
           },
         },
   );
+}
+
+/**
+ * POST /api/base-list/sync
+ *
+ * Applies the owner's refreshed prices to products the store has not edited:
+ * retail follows the new RRP and cost is re-estimated at the organization's
+ * margin. An optional `marginPct` updates the recorded margin first. Refused for
+ * a team member and while over plan. Only `marginPct` is read from the body.
+ */
+async function handleSyncBaseList(request: Request, db: Database, env: Env): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  // An empty body is fine: the recorded margin is used.
+  const isEmptyBody = (await request.clone().text()).trim() === '';
+  const body = isEmptyBody ? {} : await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  const parsed = parseSyncBaseListBody(body as Record<string, unknown>);
+  if (!parsed.ok) return errorResponse(parsed.error, 400, env);
+
+  try {
+    const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    const skuLimit = resolveMaxSkus(tier, env);
+    const state = await db.getBaseListState(auth.organizationId, baseListTierLevel(tier));
+    if (state.productCount > skuLimit) return overPlanResponse(skuLimit, env);
+
+    const outcome: SyncBaseListResult = await db.syncBaseList(
+      auth.organizationId,
+      parsed.value.marginPct,
+    );
+    return jsonResponse(outcome, 200, env);
+  } catch (error) {
+    console.error('handleSyncBaseList error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
 }
 
 /**

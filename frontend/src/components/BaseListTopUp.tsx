@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   BASE_LIST_SUPPLIERS,
   DEFAULT_BASE_LIST_SUPPLIER,
   type AdoptBaseListResult,
-  type BaseListStatus,
   type BaseListSupplier,
 } from '@shared/base-list';
 import { Button } from './ui/button';
 import { apiService } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
+import { OVER_PLAN_MESSAGE, useBaseListStatus } from '../hooks/useBaseListStatus';
 
 interface BaseListTopUpProps {
   token: string | null;
@@ -29,34 +29,6 @@ function errorMessage(err: unknown): string {
 function resultMessage(result: AdoptBaseListResult): string {
   const added = `Added ${result.imported} products from the base list.`;
   return result.limitReached ? `${added} Your plan's product limit was reached.` : added;
-}
-
-function useBaseListStatus(token: string | null) {
-  const getFreshApiToken = useFreshApiToken(token);
-  const [status, setStatus] = useState<BaseListStatus | null>(null);
-  const markOverPlan = useCallback(
-    () => setStatus((prev) => (prev ? { ...prev, overPlan: true } : prev)),
-    [],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const authToken = await getFreshApiToken('base-list-status');
-        const loaded = await apiService.get<BaseListStatus>('/base-list/status', authToken);
-        if (!cancelled) setStatus(loaded);
-      } catch {
-        // The button is an extra: without a status the page simply omits it.
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [getFreshApiToken]);
-
-  return { status, getFreshApiToken, markOverPlan };
 }
 
 function SupplierSelect({
@@ -86,9 +58,6 @@ function SupplierSelect({
     </>
   );
 }
-
-const OVER_PLAN_MESSAGE =
-  'Your store holds more products than your plan allows. Remove products or upgrade first.';
 
 function TopUpFeedback({ error, message }: { error: string | null; message: string | null }) {
   return (

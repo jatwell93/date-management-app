@@ -373,7 +373,122 @@ describe('base list adoption (real SQL)', () => {
     });
   });
 
+  describe('price sync', () => {
+    const setRrp = (barcode: string, rrp: number | null) =>
+      sql`UPDATE master_catalogue_entries SET rrp = ${rrp} WHERE barcode = ${barcode}`;
+
+    it('lets an untouched price follow the list and re-estimates its cost', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      await adopt();
+      await setRrp('9300000000011', 12);
+
+      expect((await db.getBaseListState(ORG, 1)).priceUpdatesAvailable).toBe(1);
+      const outcome = await db.syncBaseList(ORG, null);
+
+      expect(outcome).toEqual({ marginPct: 35, updated: 1, skippedEdited: 0, retired: 0 });
+      expect((await products())[0]).toMatchObject({
+        retail: 12,
+        cost: 7.8,
+        importedRetail: 12,
+        importedCost: 7.8,
+      });
+      expect((await db.getBaseListState(ORG, 1)).priceUpdatesAvailable).toBe(0);
+    });
+
+    it('keeps an edited price and counts it as skipped', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      await seedEntry({ barcode: '9300000000028', tier: 1, rrp: 10, sigma: 'S2' });
+      await adopt();
+      await sql`UPDATE products SET cost_price = 3.21 WHERE sku = 'S1' AND organization_id = ${ORG}`;
+      await setRrp('9300000000011', 12);
+      await setRrp('9300000000028', 12);
+
+      const outcome = await db.syncBaseList(ORG, null);
+
+      expect(outcome).toMatchObject({ updated: 1, skippedEdited: 1 });
+      const [edited, untouched] = await products();
+      expect(edited).toMatchObject({ cost: 3.21, retail: 10, importedRetail: 10 });
+      expect(untouched).toMatchObject({ cost: 7.8, retail: 12 });
+    });
+
+    it('treats an edited retail price as edited too', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      await adopt();
+      await sql`UPDATE products SET retail_price = 11 WHERE organization_id = ${ORG}`;
+      await setRrp('9300000000011', 12);
+
+      expect(await db.syncBaseList(ORG, null)).toMatchObject({ updated: 0, skippedEdited: 1 });
+      expect((await products())[0]).toMatchObject({ retail: 11, cost: 6.5 });
+    });
+
+    it('records a new margin and re-estimates untouched costs from it', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      await adopt();
+
+      const outcome = await db.syncBaseList(ORG, 30);
+
+      expect(outcome).toMatchObject({ marginPct: 30, updated: 1 });
+      expect((await products())[0]).toMatchObject({ cost: 7, importedCost: 7, retail: 10 });
+      expect((await db.getBaseListState(ORG, 1)).marginPct).toBe(30);
+    });
+
+    it('leaves a product alone when its entry is retired, and counts it', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      await adopt();
+      await sql`UPDATE master_catalogue_entries SET retired_at = NOW(), rrp = 99`;
+
+      const outcome = await db.syncBaseList(ORG, null);
+
+      expect(outcome).toMatchObject({ updated: 0, skippedEdited: 0, retired: 1 });
+      expect((await products())[0]).toMatchObject({ retail: 10, cost: 6.5 });
+      expect((await db.getBaseListState(ORG, 1)).priceUpdatesAvailable).toBe(0);
+    });
+
+    it('changes nothing when prices and margin are unchanged', async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      await adopt();
+      const before = await products();
+
+      expect(await db.syncBaseList(ORG, null)).toMatchObject({ updated: 0, skippedEdited: 0 });
+      expect(await products()).toEqual(before);
+    });
+
+    it('never touches own products', async () => {
+      await seedOwnProduct(ORG, 'OWN-1', 'OWN-SKU');
+
+      expect(await db.syncBaseList(ORG, null)).toMatchObject({ updated: 0, skippedEdited: 0 });
+    });
+  });
+
   describe('tenant isolation', () => {
+    it("sync changes the caller's products and margin only, and counts only its own", async () => {
+      await seedEntry({ barcode: '9300000000011', tier: 1, rrp: 10, sigma: 'S1' });
+      const entryId = Number(
+        (await sql`SELECT id FROM master_catalogue_entries WHERE barcode = '9300000000011'`)[0].id,
+      );
+      await adopt();
+      // Org B holds an untouched and an edited product of the same entry.
+      await sql`
+        INSERT INTO products (organization_id, barcode, sku, name, cost_price, retail_price,
+                              catalogue_entry_id, base_list_cost_price, base_list_retail_price,
+                              updated_at)
+        VALUES (${OTHER_ORG}, 'B-1', 'B-1', 'B one', 6.5, 10, ${entryId}, 6.5, 10, NOW()),
+               (${OTHER_ORG}, 'B-2', 'B-2', 'B two', 1, 10, ${entryId}, 6.5, 10, NOW())`;
+      await sql`UPDATE organizations SET base_list_margin_pct = 35 WHERE id = ${OTHER_ORG}`;
+      await sql`UPDATE master_catalogue_entries SET rrp = 12`;
+      const otherBefore = await products(OTHER_ORG);
+
+      const outcome = await db.syncBaseList(ORG, 20);
+
+      expect(outcome).toEqual({ marginPct: 20, updated: 1, skippedEdited: 0, retired: 0 });
+      expect(await products(OTHER_ORG)).toEqual(otherBefore);
+      const [other] = await sql`
+        SELECT base_list_margin_pct AS margin FROM organizations WHERE id = ${OTHER_ORG}`;
+      expect(other).toEqual({ margin: 35 });
+      expect((await db.getBaseListState(OTHER_ORG, 1)).priceUpdatesAvailable).toBe(1);
+      expect((await db.getBaseListState(ORG, 1)).priceUpdatesAvailable).toBe(0);
+    });
+
     it("another organization's holdings never exclude an entry, and its rows stay untouched", async () => {
       await seedEntry({ barcode: '9300000000011', tier: 1, sigma: 'S1', alt: ['19300000000018'] });
       await seedOwnProduct(OTHER_ORG, '9300000000011', 'S1');
@@ -470,6 +585,7 @@ describe('base list adoption (real SQL)', () => {
         marginPct: null,
         adoptedAt: null,
         productCount: 0,
+        priceUpdatesAvailable: 0,
         availableBySupplier: { API: 0, SIGMA: 0, CH2: 0 },
       });
     });
