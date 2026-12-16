@@ -431,6 +431,21 @@ describe('lock reconcile calls', () => {
     expect(order).toEqual(['reconcile', 'state']);
     expect(reconcileBaseListLocks).toHaveBeenCalledWith('org_123', 5000);
   });
+
+  it('still serves the status when the safety-net reconcile fails', async () => {
+    const reconcileBaseListLocks = vi.fn().mockRejectedValue(new Error('db down'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await send(
+      'GET',
+      '/api/base-list/status',
+      database({ reconcileBaseListLocks }),
+    );
+
+    expect(response?.status).toBe(200);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
 });
 
 describe('GET /api/base-list/status', () => {

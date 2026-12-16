@@ -149,26 +149,18 @@ function resolveEventTier(
   return tier;
 }
 
-/**
- * Bring the base-list locks in line with the tier this event left in place
- * (add-base-sku-list, design decision 6). A failure throws, so the webhook
- * releases its claim and Stripe's retry re-drives it; the reconcile is idempotent.
+/*
+ * After a tier change the base-list locks are brought in line with the tier the
+ * event left in place (add-base-sku-list, design decision 6). A failure throws,
+ * so the webhook releases its claim and Stripe's retry re-drives it; the
+ * reconcile is idempotent.
  */
-async function reconcileLocksAfterTierChange(
-  sql: SqlClient,
-  organizationId: string,
-  env: Env | undefined,
-): Promise<void> {
-  if (!env) return;
-  await reconcileBaseListLocksForTier(sql, organizationId, env);
-}
-
 export async function processSubscriptionEvent(
   sql: SqlClient,
   eventType: string,
   eventId: string,
   subscription: StripeSubscriptionObject,
-  env?: Env,
+  env: Env,
 ): Promise<void> {
   const attributed = await attributeSubscriptionEvent(sql, eventType, eventId, subscription);
 
@@ -200,7 +192,7 @@ export async function processSubscriptionEvent(
       return;
     }
 
-    await reconcileLocksAfterTierChange(sql, organizationId, env);
+    await reconcileBaseListLocksForTier(sql, organizationId, env);
     console.log('[STRIPE_WEBHOOK] Subscription canceled', {
       eventId,
       organizationId,
@@ -236,7 +228,7 @@ export async function processSubscriptionEvent(
     return;
   }
 
-  await reconcileLocksAfterTierChange(sql, organizationId, env);
+  await reconcileBaseListLocksForTier(sql, organizationId, env);
   console.log('[STRIPE_WEBHOOK] Subscription synced', {
     eventId,
     eventType,

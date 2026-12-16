@@ -2975,7 +2975,12 @@ async function handleGetBaseListStatus(
   const tierLevel = baseListTierLevel(tier);
   const skuLimit = resolveMaxSkus(tier, env);
   // Safety net for a missed tier-change webhook: bring the locks in line first.
-  await db.reconcileBaseListLocks(auth.organizationId, skuLimit);
+  // Best-effort: a reconcile failure must not turn the status read into a 5xx.
+  try {
+    await db.reconcileBaseListLocks(auth.organizationId, skuLimit);
+  } catch (error) {
+    console.error('reconcileBaseListLocks (status) error:', error);
+  }
   const state = await db.getBaseListState(auth.organizationId, tierLevel);
   const status: BaseListStatus = {
     ...state,
