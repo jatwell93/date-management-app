@@ -314,7 +314,13 @@ export function useStoreAreaManagement(token: string | null) {
     [token, getFreshApiToken, deletingAreaId, fetchStoreAreas],
   );
 
+  const refreshAfterTemplates = useCallback(() => {
+    void fetchStoreAreas();
+    void fetchFloorProgress();
+  }, [fetchStoreAreas, fetchFloorProgress]);
+
   return {
+    refreshAfterTemplates,
     // View state (forms, dialogs, messaging)
     view,
     dispatch,

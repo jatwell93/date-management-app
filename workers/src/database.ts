@@ -57,6 +57,10 @@ import {
 import { createSupplierCreditDatabase } from './supplier-credit-database';
 import { createBaseListDatabase, type BaseListDatabase } from './base-list-database';
 import {
+  createStoreAreaTemplatesDatabase,
+  type StoreAreaTemplatesDatabase,
+} from './store-area-templates-database';
+import {
   createCreditClaimDatabase,
   type BuildClaimInput,
   type ClaimOutcome,
@@ -93,7 +97,7 @@ const TERMINAL_INVENTORY_STATUSES = [
 /**
  * Database wrapper providing typed query methods
  */
-export interface Database extends BaseListDatabase {
+export interface Database extends BaseListDatabase, StoreAreaTemplatesDatabase {
   sql: NeonQueryFunction<false, false>;
 
   // User queries
@@ -1457,6 +1461,7 @@ export function createWorkersDatabase(env: Env): Database {
     ...createSupplierCreditDatabase(sql),
     ...createCreditClaimDatabase(sql),
     ...createBaseListDatabase(sql),
+    ...createStoreAreaTemplatesDatabase(sql),
 
     // User queries
     async findUserById(id: number): Promise<User | null> {

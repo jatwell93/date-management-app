@@ -122,6 +122,7 @@ import {
   type ParseAdoptResult,
   type SyncBaseListResult,
 } from '../../shared/domain/base-list';
+import { parseDepartmentNamesBody } from '../../shared/domain/store-area-templates';
 import type { BaseListState } from './base-list-database';
 import { OPEN_CLAIM_STATUSES, SETTLED_CLAIM_STATUSES } from '../../shared/domain/credit-claim';
 import type { ClaimLineInput, ClaimOutcome } from './credit-claim-database';
@@ -373,6 +374,8 @@ export const MINIMAL_API_ROUTES: MinimalApiRoute[] = [
   ['POST', RE_STORE_AREA_CHECK_CYCLE_COMPLETE, handleCompleteCheckCycle, 'path'],
   ['POST', '/api/store-areas/bay-checks', handleRecordBayCheck],
   ['GET', '/api/store-areas/floor-progress', handleGetFloorProgress],
+  ['GET', '/api/store-areas/department-templates', handleGetDepartmentTemplates],
+  ['POST', '/api/store-areas/from-templates', handleCreateDepartmentsFromTemplates],
   ['GET', RE_STORE_AREA_ID, handleGetStoreAreaById, 'path'],
   ['PUT', RE_STORE_AREA_ID, handleUpdateStoreArea, 'path'],
   ['DELETE', RE_STORE_AREA_ID, handleDeleteStoreArea, 'path'],
@@ -3618,6 +3621,58 @@ async function handleDeleteInventoryItem(
     return errorResponse('Inventory item not found', 404, env);
   }
   return jsonResponse({ message: 'Inventory item deleted successfully' }, 200, env);
+}
+
+/**
+ * GET /api/store-areas/department-templates
+ *
+ * The base list's departments within the session organization's tier, with
+ * entry counts. Admin and manager only.
+ */
+async function handleGetDepartmentTemplates(
+  request: Request,
+  db: Database,
+  env: Env,
+): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+  const departments = await db.listDepartmentTemplates(baseListTierLevel(tier));
+  return jsonResponse({ departments }, 200, env);
+}
+
+/**
+ * POST /api/store-areas/from-templates
+ *
+ * Creates top-level departments from the confirmed checklist. Only `names` is
+ * read from the body; the organization comes from the session. Admin and
+ * manager only.
+ */
+async function handleCreateDepartmentsFromTemplates(
+  request: Request,
+  db: Database,
+  env: Env,
+): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  const body = await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  const parsed = parseDepartmentNamesBody(body as Record<string, unknown>);
+  if (!parsed.ok) return errorResponse(parsed.error, 400, env);
+
+  try {
+    const result = await db.createDepartmentsFromTemplates(auth.organizationId, parsed.names);
+    return jsonResponse(result, 200, env);
+  } catch (error) {
+    console.error('handleCreateDepartmentsFromTemplates error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { AddAreaForm } from '../components/store-areas/AddAreaForm';
 import { AreasList } from '../components/store-areas/AreasList';
+import { DepartmentStarterSet } from '../components/store-areas/DepartmentStarterSet';
 import { FloorProgressSection } from '../components/store-areas/FloorProgressSection';
 import { useStoreAreaManagement } from '../hooks/useStoreAreaManagement';
 
@@ -29,6 +30,7 @@ export function StoreAreaManagementPage({ token }: StoreAreaManagementPageProps)
     handleStartCycle,
     handleCompleteCycle,
     handleRecordBayCheck,
+    refreshAfterTemplates,
   } = useStoreAreaManagement(token);
 
   return (
@@ -61,6 +63,8 @@ export function StoreAreaManagementPage({ token }: StoreAreaManagementPageProps)
               {view.successMessage}
             </p>
           )}
+
+          <DepartmentStarterSet token={token} onCreated={refreshAfterTemplates} />
 
           <FloorProgressSection
             floorProgress={floorProgress}
