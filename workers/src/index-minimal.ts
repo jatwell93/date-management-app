@@ -3639,9 +3639,14 @@ async function handleGetDepartmentTemplates(
   const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
   if (denied) return denied;
 
-  const tier = await getOrganizationLaunchTier(auth.organizationId, db);
-  const departments = await db.listDepartmentTemplates(baseListTierLevel(tier));
-  return jsonResponse({ departments }, 200, env);
+  try {
+    const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    const departments = await db.listDepartmentTemplates(baseListTierLevel(tier));
+    return jsonResponse({ departments }, 200, env);
+  } catch (error) {
+    console.error('handleGetDepartmentTemplates error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
 }
 
 /**

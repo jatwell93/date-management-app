@@ -85,18 +85,24 @@ describe('GET /api/store-areas/department-templates', () => {
     expect(await response?.json()).toEqual({ departments: [{ name: 'Vitamins', count: 4 }] });
     expect(listDepartmentTemplates).toHaveBeenCalledWith(2);
   });
+});
 
-  it('refuses a team member', async () => {
-    const listDepartmentTemplates = vi.fn();
+describe('team members', () => {
+  it.each([
+    ['GET', '/api/store-areas/department-templates', undefined, 'listDepartmentTemplates'],
+    [
+      'POST',
+      '/api/store-areas/from-templates',
+      { names: ['Vitamins'] },
+      'createDepartmentsFromTemplates',
+    ],
+  ])('are refused on %s %s', async (method, path, body, handler) => {
+    const spy = vi.fn();
 
-    const response = await send(
-      'GET',
-      '/api/store-areas/department-templates',
-      database({ listDepartmentTemplates }, { role: 'user' }),
-    );
+    const response = await send(method, path, database({ [handler]: spy }, { role: 'user' }), body);
 
     expect(response?.status).toBe(403);
-    expect(listDepartmentTemplates).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
@@ -119,20 +125,6 @@ describe('POST /api/store-areas/from-templates', () => {
       'Cold and flu',
       'Vitamins',
     ]);
-  });
-
-  it('refuses a team member', async () => {
-    const createDepartmentsFromTemplates = vi.fn();
-
-    const response = await send(
-      'POST',
-      '/api/store-areas/from-templates',
-      database({ createDepartmentsFromTemplates }, { role: 'user' }),
-      { names: ['Vitamins'] },
-    );
-
-    expect(response?.status).toBe(403);
-    expect(createDepartmentsFromTemplates).not.toHaveBeenCalled();
   });
 
   it.each([

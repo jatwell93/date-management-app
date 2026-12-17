@@ -191,7 +191,7 @@ function AddDepartment({ onAdd }: { onAdd: (name: string) => void }) {
 function ChecklistBody({ checklist }: { checklist: ReturnType<typeof useChecklist> }) {
   const { rows, loadError, update, add } = checklist;
   if (loadError) return <p role="alert">{loadError}</p>;
-  if (rows === null) return <p>Loading departments…</p>;
+  if (rows === null) return <p role="status">Loading departments…</p>;
   return (
     <div className="max-h-[60vh] space-y-3 overflow-y-auto">
       {rows.length === 0 ? <p>The base list has no departments for your plan yet.</p> : null}

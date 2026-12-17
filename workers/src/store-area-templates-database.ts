@@ -48,7 +48,7 @@ export function createStoreAreaTemplatesDatabase(
         GROUP BY TRIM(category)
         ORDER BY TRIM(category)
       `) as Array<Record<string, unknown>>;
-      return rows.map((row) => ({ name: String(row.name), count: Number(row.count) }));
+      return rows.map((row) => ({ name: String(row.name), count: Number(row.count ?? 0) }));
     },
 
     /**

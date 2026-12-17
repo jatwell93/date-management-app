@@ -16,7 +16,11 @@ export interface DepartmentTemplate {
 export interface CreateDepartmentsResult {
   /** Names that became new departments, in request order. */
   created: string[];
-  /** Names left out because the store already has that department (or the request repeats it). */
+  /**
+   * Names left out because the store already has that department (or the request
+   * repeats it). Names compare case-insensitively and ignore surrounding spaces,
+   * so "produce" is skipped when the store has "Produce".
+   */
   skipped: string[];
 }
 
