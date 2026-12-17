@@ -67,7 +67,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
 
 ## Store-area starter set
 
-- [ ] 6.1 Store-area starter set (#826): Worker routes `GET /api/store-areas/department-templates` (departments within the tier allowance, with counts) and `POST /api/store-areas/from-templates` (creates top-level departments, trims names, rejects blank and over-long names, skips case-insensitive duplicates, returns created and skipped lists), plus an editable checklist dialog on the store-areas page. Admin and manager only.
+- [x] 6.1 Store-area starter set (#826): Worker routes `GET /api/store-areas/department-templates` (departments within the tier allowance, with counts) and `POST /api/store-areas/from-templates` (creates top-level departments, trims names, rejects blank and over-long names, skips case-insensitive duplicates, returns created and skipped lists), plus an editable checklist dialog on the store-areas page. Admin and manager only.
       Blocked by: 1.2.
       Demo: renaming "Cold and flu" and confirming creates it as a department, a bay is then added with the existing bay form, and confirming again skips it.
       Acceptance: pglite tests cover the tier-scoped list, duplicate skipping ignoring case and whitespace, a repeated confirm being a no-op, team-member refusal, and tenant isolation (mutation-verified), with `parent_id` NULL on every created row; `npm run test:frontend:diff` passes for rename, untick, add and skipped-name reporting.

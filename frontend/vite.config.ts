@@ -13,6 +13,10 @@ const sharedSupplierPolicyPath = path.resolve(__dirname, '../shared/domain/suppl
 const sharedCatalogueReviewPath = path.resolve(__dirname, '../shared/domain/catalogue-review.ts');
 const sharedRolesPath = path.resolve(__dirname, '../shared/domain/roles.ts');
 const sharedBaseListPath = path.resolve(__dirname, '../shared/domain/base-list.ts');
+const sharedStoreAreaTemplatesPath = path.resolve(
+  __dirname,
+  '../shared/domain/store-area-templates.ts',
+);
 const sharedSubscriptionTypesPath = path.resolve(__dirname, '../shared/types/subscription.ts');
 
 // Every REACT_APP_* var referenced in source must appear in `define`, otherwise
@@ -75,6 +79,7 @@ export default defineConfig(({ mode }) => {
         '@shared/catalogue-review': sharedCatalogueReviewPath,
         '@shared/roles': sharedRolesPath,
         '@shared/base-list': sharedBaseListPath,
+        '@shared/store-area-templates': sharedStoreAreaTemplatesPath,
         '@shared/subscription-types': sharedSubscriptionTypesPath,
         '@': path.resolve(__dirname, 'src'),
       },

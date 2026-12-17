@@ -1,10 +1,12 @@
 # Handover: add-base-sku-list
 
-Updated: 2026-12-16 · main at 45ca7b44
+Updated: 2026-12-17 · main at c5ffb582
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863). Task 5.2 is built on branch `feature/factory-add-base-sku-list-5.2` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863), 5.2 (locked products leave lookup, #865). Task 6.1 is built on branch `feature/factory-add-base-sku-list-6.1` and awaits the owner's merge.
+
+6.1 adds `GET /api/store-areas/department-templates` and `POST /api/store-areas/from-templates` (`handleGetDepartmentTemplates`, `handleCreateDepartmentsFromTemplates` in `workers/src/index-minimal.ts`), both admin and manager only. SQL is in the new `workers/src/store-area-templates-database.ts` (merged into `Database` like the base-list module); validation and result types are in `shared/domain/store-area-templates.ts` (names trimmed, blank or over 60 characters rejected, 1 to 200 names). The list groups active entries with `base_tier <= tierLevel` by trimmed `category`. The create is one `INSERT ... SELECT` that skips names matching an existing top-level area by `lower(trim(name))` and repeats within the request (first spelling wins), and returns `{ created, skipped }`. Frontend: `frontend/src/components/store-areas/DepartmentStarterSet.tsx` (button and editable checklist dialog: rename, untick, add) sits at the top of `StoreAreaManagementPage`; `useStoreAreaManagement` returns `refreshAfterTemplates`. Added the `@shared/store-area-templates` alias in `frontend/vite.config.ts` and `frontend/tsconfig.json`. The button shows for every role; a team member who opens it sees the 403 message. Tests: `database.store-area-templates.pglite.node.test.ts` (tenant isolation mutation-verified), `store-area-templates-handlers.node.test.ts`, `DepartmentStarterSet.test.tsx`. Gates run and passing: lint, `test:db`, workers typecheck, `test:frontend:diff`, frontend type-check.
 
 5.2 filters `NOT locked_over_plan` in `workers/src/database.ts`: `findProducts` (list and search), `findProductByBarcode`, `findProductBySku`, and `countProducts` only when its new third argument `visibleOnly` is true (`handleGetProducts` passes it; export-excess still counts every product against the plan). `findProductByBarcode` takes `{ includeLocked: true }`, which `handleGetInventoryByBarcode` uses so a locked product's existing expiries still resolve. `findProductById` and `findInventoryItemsByProductId` are unchanged. New `frontend/src/components/OverPlanBanner.tsx` (shown on `ProductsPage` when `status.overPlan`) explains the freeze. Tests: `workers/src/database.locked-products.pglite.node.test.ts`, `OverPlanBanner.test.tsx`. Not changed: `POST /api/inventory-items` does not reject a locked product id, and `POST /api/products` still collides on the barcode of a locked product (unique constraint). The handler test edits (`product-read-create-handlers.test.ts`, `inventory-item-handlers.test.ts`) could not be run here (the runner denied `npm test`); `test:db`, workers typecheck, lint and `test:frontend:diff` passed.
 
@@ -18,15 +20,15 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Task 6.1 (store-area starter set), then 7.1.
+Task 7.1 (owner runbook). The rest are owner tasks (2.2, 7.2, 7.3, 7.4).
 
 ## Open PRs
 
-- Task 5.2 PR: opened with this handover.
+- Task 6.1 PR: opened with this handover.
 
 ## Waiting on the user
 
-- Merge of the task 5.2 PR.
+- Merge of the task 6.1 PR.
 
 ## Decisions
 
