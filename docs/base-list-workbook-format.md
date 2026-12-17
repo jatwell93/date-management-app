@@ -2,7 +2,9 @@
 
 The base SKU list is published from the owner's own workbooks into the shared
 master catalogue (`master_catalogue_entries`). This page is the reference for the
-workbook layout the seeder reads and for the refresh command. It is separate from
+workbook layout the seeder reads and for the refresh command. The step-by-step
+refresh is in [`base-list-refresh-runbook.md`](./base-list-refresh-runbook.md).
+It is separate from
 `csv-upload-format.md`, which describes a store's own product upload.
 
 The workbooks hold real supplier data. Keep them in the git-ignored
