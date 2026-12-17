@@ -74,7 +74,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
 
 ## Docs, owner data, rehearsal and launch
 
-- [ ] 7.1 Owner runbook (#827): document the quarterly refresh (sheet edit, dry run, reading the diff, live run, the production-confirmation guard) in `docs/`, linked from the sheet-format doc.
+- [x] 7.1 Owner runbook (#827): document the quarterly refresh (sheet edit, dry run, reading the diff, live run, the production-confirmation guard) in `docs/`, linked from the sheet-format doc.
       Blocked by: 2.1, 3.2.
       Demo: the documented commands run as written against the sample workbook on a scratch database.
       Acceptance: a reviewer follows the runbook end to end without a gap; `npm run lint` is clean.

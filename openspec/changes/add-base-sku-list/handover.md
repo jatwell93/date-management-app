@@ -1,10 +1,12 @@
 # Handover: add-base-sku-list
 
-Updated: 2026-12-17 · main at c5ffb582
+Updated: 2026-12-17 · main at 647a3b11
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863), 5.2 (locked products leave lookup, #865). Task 6.1 is built on branch `feature/factory-add-base-sku-list-6.1` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863), 5.2 (locked products leave lookup, #865), 6.1 (store-area starter set, #866). Task 7.1 is built on branch `feature/factory-add-base-sku-list-7.1` and awaits the owner's merge.
+
+7.1 adds `docs/base-list-refresh-runbook.md` (edit sheets, scratch dry run, how to read the dry-run JSON, the retirement, blank-value and production-confirmation guards, scratch live run, production live run, checks after) and links it from `docs/base-list-workbook-format.md`. Docs only. It follows `src/operations/seed-master-catalogue-cli.ts` for the flags and environment variables. Not run: the runbook's commands, because the real and sample workbooks are git-ignored and absent here, and there is no scratch database. The owner's rehearsal (7.3) is the test of it.
 
 6.1 adds `GET /api/store-areas/department-templates` and `POST /api/store-areas/from-templates` (`handleGetDepartmentTemplates`, `handleCreateDepartmentsFromTemplates` in `workers/src/index-minimal.ts`), both admin and manager only. SQL is in the new `workers/src/store-area-templates-database.ts` (merged into `Database` like the base-list module); validation and result types are in `shared/domain/store-area-templates.ts` (names trimmed, blank or over 60 characters rejected, 1 to 200 names). The list groups active entries with `base_tier <= tierLevel` by trimmed `category`. The create is one `INSERT ... SELECT` that skips names matching an existing top-level area by `lower(trim(name))` and repeats within the request (first spelling wins), and returns `{ created, skipped }`. Frontend: `frontend/src/components/store-areas/DepartmentStarterSet.tsx` (button and editable checklist dialog: rename, untick, add) sits at the top of `StoreAreaManagementPage`; `useStoreAreaManagement` returns `refreshAfterTemplates`. Added the `@shared/store-area-templates` alias in `frontend/vite.config.ts` and `frontend/tsconfig.json`. The button shows for every role; a team member who opens it sees the 403 message. Tests: `database.store-area-templates.pglite.node.test.ts` (tenant isolation mutation-verified), `store-area-templates-handlers.node.test.ts`, `DepartmentStarterSet.test.tsx`. Gates run and passing: lint, `test:db`, workers typecheck, `test:frontend:diff`, frontend type-check.
 
@@ -20,15 +22,16 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Task 7.1 (owner runbook). The rest are owner tasks (2.2, 7.2, 7.3, 7.4).
+Only owner tasks are left (2.2, 7.2, 7.3, 7.4). After 7.1 merges, the change is ready to archive once they are ticked.
 
 ## Open PRs
 
-- Task 6.1 PR: opened with this handover.
+- Task 7.1 PR: opened with this handover.
 
 ## Waiting on the user
 
-- Merge of the task 6.1 PR.
+- Merge of the task 7.1 PR.
+- Owner tasks 2.2, 7.2, 7.3, 7.4.
 
 ## Decisions
 
