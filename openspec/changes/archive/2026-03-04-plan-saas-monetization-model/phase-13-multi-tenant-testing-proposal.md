@@ -11,7 +11,7 @@
 - ✅ Services: Organization-scoped methods with usage tracking (Task 7.1-7.8)
 - ✅ Stripe: Subscription service, webhook handlers, trial system implemented (Tasks 8-12)
 
-**Testing Gap**: Existing test coverage at `c:\Users\josha\date-management-app\backend\src\tests\integration\multi-tenant-route-filtering.test.ts` provides route-level validation but lacks:
+**Testing Gap**: Existing test coverage at `c:\Users\USER\date-management-app\backend\src\tests\integration\multi-tenant-route-filtering.test.ts` provides route-level validation but lacks:
 
 - Cross-tenant data isolation verification (no actual database queries in existing tests)
 - Feature gate enforcement with real tier limits

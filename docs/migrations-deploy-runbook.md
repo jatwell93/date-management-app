@@ -2257,7 +2257,7 @@ session — its evidence document is the manual verification record.
 
 | Field | Value |
 |-------|-------|
-| Operator name | Josh Atwell (`jatwell93`) |
+| Operator name | `jatwell93` |
 | Date completed | 2026-08-04 |
 | Git SHA deployed | `b240631a` |
 | Workflow run URL | https://github.com/jatwell93/date-management-app/actions/runs/30868236574 |
@@ -2284,7 +2284,7 @@ artefact.
 
 | Field | Value |
 |-------|-------|
-| Responsible operator | Josh Atwell (`jatwell93`) |
+| Responsible operator | `jatwell93` |
 | Date completed | 2026-08-07 |
 | Neon PITR retention window (verified via API) | `history_retention_seconds` = `21600` (**6 hours**) |
 | Retention decision | **accept, do not upgrade** — rationale in [`docs/neon-backup-restore.md`](neon-backup-restore.md#recovery-policy-the-6-hour-window-and-what-it-costs-us) |
@@ -2385,7 +2385,7 @@ stored as `SMOKE_USER_ID`.
 | Smoke identity — application role (must be `team_member`) | `team_member` |
 | Smoke-test organization ID | *(redacted — Clerk `org_…` / application org UUID stored in operator notes)* |
 | Verification query result (1 row, role=team_member, subscription present) | [x] confirmed |
-| Provisioned by | Josh Atwell (`jatwell93`) |
+| Provisioned by | `jatwell93` |
 | Date provisioned | 2026-07-30 |
 | Purpose | Production canary smoke test (read-only) |
 

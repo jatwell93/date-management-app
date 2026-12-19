@@ -184,7 +184,7 @@ All tasks include ✅ checkboxes, error handling, and testing requirements.
 
 ## Key Artifacts Ready for Review
 
-All artifacts in: `c:\Users\josha\date-management-app\openspec\changes\implement-trial-system\`
+All artifacts in: `c:\Users\USER\date-management-app\openspec\changes\implement-trial-system\`
 
 - [proposal.md](proposal.md) → Strategy + Clerk decision
 - [design.md](design.md) → Technical architecture
