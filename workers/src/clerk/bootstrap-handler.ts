@@ -25,6 +25,20 @@ interface ClerkSessionClaims {
   org_id?: string;
   org_role?: string;
   role?: string;
+  /** Version 2 session tokens carry the active organization here. */
+  o?: { id?: string; rol?: string };
+}
+
+function claimedOrganizationId(payload: ClerkSessionClaims): string | null {
+  if (typeof payload.org_id === 'string') return payload.org_id;
+  return typeof payload.o?.id === 'string' ? payload.o.id : null;
+}
+
+function claimedOrganizationRole(payload: ClerkSessionClaims): string | null {
+  if (typeof payload.org_role === 'string') return payload.org_role;
+  // Version 2 drops the `org:` prefix that version 1 roles carry.
+  if (typeof payload.o?.rol === 'string') return `org:${payload.o.rol}`;
+  return typeof payload.role === 'string' ? payload.role : null;
 }
 
 interface ClerkAuthContext {
@@ -170,13 +184,8 @@ export async function authenticateClerkRequest(
       clerkUserId: payload.sub,
       email: typeof payload.email === 'string' ? payload.email.toLowerCase() : null,
       username: typeof payload.username === 'string' ? payload.username : null,
-      organizationId: typeof payload.org_id === 'string' ? payload.org_id : null,
-      organizationRole:
-        typeof payload.org_role === 'string'
-          ? payload.org_role
-          : typeof payload.role === 'string'
-            ? payload.role
-            : null,
+      organizationId: claimedOrganizationId(payload),
+      organizationRole: claimedOrganizationRole(payload),
     };
   } catch (error) {
     console.error('[ORG_BOOTSTRAP] Clerk token verification failed', error);
