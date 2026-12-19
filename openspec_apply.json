@@ -1,12 +1,12 @@
 {
   "changeName": "use-cloudflare-r2-and-a-serverless-database",
-  "changeDir": "C:\\Users\\josha\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database",
+  "changeDir": "C:\\Users\\USER\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database",
   "schemaName": "spec-driven",
   "contextFiles": {
-    "proposal": "C:\\Users\\josha\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\proposal.md",
-    "specs": "C:\\Users\\josha\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\specs\\**\\*.md",
-    "design": "C:\\Users\\josha\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\design.md",
-    "tasks": "C:\\Users\\josha\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\tasks.md"
+    "proposal": "C:\\Users\\USER\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\proposal.md",
+    "specs": "C:\\Users\\USER\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\specs\\**\\*.md",
+    "design": "C:\\Users\\USER\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\design.md",
+    "tasks": "C:\\Users\\USER\\date-management-app\\openspec\\changes\\use-cloudflare-r2-and-a-serverless-database\\tasks.md"
   },
   "progress": {
     "total": 253,

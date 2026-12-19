@@ -12,7 +12,7 @@ description: >-
 
 # Delegate to Devin
 
-Devin (`devin.exe`, already installed and authenticated as Josh Atwell) is the
+Devin (`devin.exe`, already installed and authenticated as the owner) is the
 **implementer**. You are the **orchestrator and reviewer**. The user owns the merge.
 
 The division of labour is fixed:

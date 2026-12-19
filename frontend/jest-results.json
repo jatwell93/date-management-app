@@ -50,7 +50,7 @@
       ],
       "endTime": 1772244075134,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\clerk-setup.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\clerk-setup.test.tsx",
       "startTime": 1772244070908,
       "status": "passed",
       "summary": ""
@@ -172,7 +172,7 @@
       ],
       "endTime": 1772244075243,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\hooks\\__tests__\\useHandheldDetection.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\hooks\\__tests__\\useHandheldDetection.test.ts",
       "startTime": 1772244070906,
       "status": "passed",
       "summary": ""
@@ -318,7 +318,7 @@
       ],
       "endTime": 1772244075589,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\lib\\__tests__\\offline-sync.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\lib\\__tests__\\offline-sync.test.ts",
       "startTime": 1772244070912,
       "status": "passed",
       "summary": ""
@@ -400,7 +400,7 @@
       ],
       "endTime": 1772244075645,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\lib\\__tests__\\offline-sync-strategy.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\lib\\__tests__\\offline-sync-strategy.test.tsx",
       "startTime": 1772244070905,
       "status": "passed",
       "summary": ""
@@ -490,7 +490,7 @@
       ],
       "endTime": 1772244075868,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\Scanner.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\Scanner.test.tsx",
       "startTime": 1772244070906,
       "status": "passed",
       "summary": ""
@@ -556,7 +556,7 @@
       ],
       "endTime": 1772244076501,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\SubscriptionDashboard.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\SubscriptionDashboard.test.tsx",
       "startTime": 1772244070906,
       "status": "passed",
       "summary": ""
@@ -670,7 +670,7 @@
       ],
       "endTime": 1772244076764,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\CameraScanner.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\CameraScanner.test.tsx",
       "startTime": 1772244070907,
       "status": "passed",
       "summary": ""
@@ -720,7 +720,7 @@
       ],
       "endTime": 1772244076876,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\HandheldScanner.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\HandheldScanner.test.tsx",
       "startTime": 1772244070906,
       "status": "passed",
       "summary": ""
@@ -842,7 +842,7 @@
       ],
       "endTime": 1772244077324,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\offline-sync.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\offline-sync.test.ts",
       "startTime": 1772244075385,
       "status": "passed",
       "summary": ""
@@ -908,7 +908,7 @@
       ],
       "endTime": 1772244077624,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\hooks\\__tests__\\useHardwareScan.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\hooks\\__tests__\\useHardwareScan.test.ts",
       "startTime": 1772244075958,
       "status": "passed",
       "summary": ""
@@ -950,7 +950,7 @@
       ],
       "endTime": 1772244078234,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\UserManagementPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\UserManagementPage.test.tsx",
       "startTime": 1772244075361,
       "status": "passed",
       "summary": ""
@@ -1024,7 +1024,7 @@
       ],
       "endTime": 1772244078636,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\layouts\\__tests__\\HandheldLayout.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\layouts\\__tests__\\HandheldLayout.test.tsx",
       "startTime": 1772244077032,
       "status": "passed",
       "summary": ""
@@ -1130,7 +1130,7 @@
       ],
       "endTime": 1772244079168,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\HandheldScanToolbar.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\HandheldScanToolbar.test.tsx",
       "startTime": 1772244076959,
       "status": "passed",
       "summary": ""
@@ -1164,7 +1164,7 @@
       ],
       "endTime": 1772244079248,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\LoginPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\LoginPage.test.tsx",
       "startTime": 1772244077674,
       "status": "passed",
       "summary": ""
@@ -1246,7 +1246,7 @@
       ],
       "endTime": 1772244079347,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\UpgradeModal.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\UpgradeModal.test.tsx",
       "startTime": 1772244070907,
       "status": "passed",
       "summary": ""
@@ -1280,7 +1280,7 @@
       ],
       "endTime": 1772244079434,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\ReportsPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\ReportsPage.test.tsx",
       "startTime": 1772244078306,
       "status": "passed",
       "summary": ""
@@ -1314,7 +1314,7 @@
       ],
       "endTime": 1772244079763,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\UsageReportPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\UsageReportPage.test.tsx",
       "startTime": 1772244076619,
       "status": "passed",
       "summary": ""
@@ -1356,7 +1356,7 @@
       ],
       "endTime": 1772244079767,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\StoreAreaManagementPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\StoreAreaManagementPage.test.tsx",
       "startTime": 1772244075740,
       "status": "passed",
       "summary": ""
@@ -1390,7 +1390,7 @@
       ],
       "endTime": 1772244079947,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\DashboardPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\DashboardPage.test.tsx",
       "startTime": 1772244078696,
       "status": "passed",
       "summary": ""
@@ -1608,7 +1608,7 @@
       ],
       "endTime": 1772244079956,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\lib\\__tests__\\gs1-parser.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\lib\\__tests__\\gs1-parser.test.ts",
       "startTime": 1772244079289,
       "status": "passed",
       "summary": ""
@@ -1714,7 +1714,7 @@
       ],
       "endTime": 1772244079962,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\StorageQuotaWarning.smoke.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\StorageQuotaWarning.smoke.test.tsx",
       "startTime": 1772244077413,
       "status": "passed",
       "summary": ""
@@ -1732,7 +1732,7 @@
       ],
       "endTime": 1772244079971,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\App.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\App.test.tsx",
       "startTime": 1772244079505,
       "status": "passed",
       "summary": ""
@@ -1854,7 +1854,7 @@
       ],
       "endTime": 1772244080025,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\lib\\__tests__\\utils.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\lib\\__tests__\\utils.test.ts",
       "startTime": 1772244079433,
       "status": "passed",
       "summary": ""
@@ -2128,7 +2128,7 @@
       ],
       "endTime": 1772244080032,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\components\\__tests__\\StorageQuotaWarning.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\components\\__tests__\\StorageQuotaWarning.test.tsx",
       "startTime": 1772244075693,
       "status": "passed",
       "summary": ""
@@ -2178,7 +2178,7 @@
       ],
       "endTime": 1772244080147,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\sync-manager.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\sync-manager.test.ts",
       "startTime": 1772244079251,
       "status": "passed",
       "summary": ""
@@ -2308,7 +2308,7 @@
       ],
       "endTime": 1772244080326,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\pages\\__tests__\\ScanPage.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\pages\\__tests__\\ScanPage.test.tsx",
       "startTime": 1772244070907,
       "status": "passed",
       "summary": ""
@@ -2358,7 +2358,7 @@
       ],
       "endTime": 1772244080349,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\offline-storage.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\offline-storage.test.ts",
       "startTime": 1772244079874,
       "status": "passed",
       "summary": ""
@@ -2424,7 +2424,7 @@
       ],
       "endTime": 1772244080360,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\lib\\__tests__\\haptic.test.ts",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\lib\\__tests__\\haptic.test.ts",
       "startTime": 1772244079941,
       "status": "passed",
       "summary": ""
@@ -2466,7 +2466,7 @@
       ],
       "endTime": 1772244080393,
       "message": "",
-      "name": "C:\\Users\\josha\\date-management-app\\frontend\\src\\tests\\MarkdownCalculator.test.tsx",
+      "name": "C:\\Users\\USER\\date-management-app\\frontend\\src\\tests\\MarkdownCalculator.test.tsx",
       "startTime": 1772244070906,
       "status": "passed",
       "summary": ""

@@ -64,7 +64,7 @@ test('parseSecretList ignores wrangler telemetry containing a VALID JSON array',
   // payload. The lenient reader returned ["env"] as the secret list and then
   // reported the genuinely-present WORKERS_SENTRY_DSN as missing.
   const raw = [
-    '🪵  Writing logs to "C:\\Users\\josha\\AppData\\Roaming\\.wrangler\\logs\\wrangler.log"',
+    '🪵  Writing logs to "C:\\Users\\USER\\AppData\\Roaming\\.wrangler\\logs\\wrangler.log"',
     '.env file not found at "C:\\repo\\workers\\.env". Continuing...',
     'Metrics dispatcher: Posting data {"deviceId":"abc","event":"wrangler command started",' +
       '"properties":{"osPlatform":"Windows","argsUsed":["env"],"argsCombination":"env",' +
