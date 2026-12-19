@@ -78,7 +78,7 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
       Blocked by: 2.1, 3.2.
       Demo: the documented commands run as written against the sample workbook on a scratch database.
       Acceptance: a reviewer follows the runbook end to end without a gap; `npm run lint` is clean.
-- [ ] 2.2 (owner) Ready the real workbooks (#819): in the fos and ethicals workbooks kept in the git-ignored `supplier-doc-examples/`, add a `5000-list` column of 1s to the ethicals workbook. Trim Free plus Starter to 5,000 or fewer (5,108 today, counting every 500-list row as Starter). Resolve the 8 barcodes shared between rows. Fill what you can of the gaps: 387 missing prices, 89 missing brands, 8 missing departments, 103 missing categories and 87 rows with no barcode. Delete the stale `Sheet2`. Only the owner has this data.
+- [x] 2.2 (owner) Ready the real workbooks (#819): in the fos and ethicals workbooks kept in the git-ignored `supplier-doc-examples/`, add a `5000-list` column of 1s to the ethicals workbook. Trim Free plus Starter to 5,000 or fewer (5,108 today, counting every 500-list row as Starter). Resolve the 8 barcodes shared between rows. Fill what you can of the gaps: 387 missing prices, 89 missing brands, 8 missing departments, 103 missing categories and 87 rows with no barcode. Delete the stale `Sheet2`. Only the owner has this data.
       Blocked by: 2.1.
       Demo: a dry run of both workbooks against a scratch database reports no errors, and the remaining warnings are ones you accept.
       Acceptance: the dry run shows Free ≤ 500 and Free + Starter ≤ 5,000, with no shared-barcode error.
