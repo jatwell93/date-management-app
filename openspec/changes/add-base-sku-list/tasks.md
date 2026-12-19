@@ -86,10 +86,10 @@ Task numbers are stable ids that the tickets and blocking links refer to. The fi
       Blocked by: 3.2, 3.4, 6.1.
       Demo: the doc shows each screen as shipped.
       Acceptance: the owner confirms the screenshots match the live app.
-- [x] 7.3 (owner) Scratch-Neon rehearsal plus a Stripe test-mode downgrade check (#829): publish the sample sheet, adopt on Free, upgrade and top up, downgrade through Stripe test mode and watch the freeze, sync after a refresh, and create areas. Attach the run log to the PR.
+- [x] 7.3 (owner) Scratch-Neon rehearsal plus a Stripe test-mode downgrade check (#829): publish the real workbooks (sample rows get no tier, so no store is offered them), adopt on Free, upgrade and top up, downgrade through Stripe test mode and watch the freeze, sync after a refresh, and create areas. Attach the run log to the PR.
       Blocked by: 2.1, 3.2, 3.4, 4.1, 4.2, 5.2, 6.1.
       Demo: the full journey runs with no manual database edits.
-      Acceptance: `npm run test:migrations`, `npm run test:db`, `npm run test:operations`, `(cd workers && npm run typecheck)` and `npm run lint` pass, and the Stripe webhook triggers the lock reconcile.
+      Acceptance: `npm run test:migrations`, `npm run test:db`, `npm run test:operations`, `(cd workers && npm run typecheck)` and `npm run lint` pass, and the Stripe webhook triggers the lock reconcile. The owner accepted the run log as evidence on 2026-12-19, although status loading also reconciles, so the webhook was not isolated.
 - [ ] 7.4 (owner) Publish the real sheet to production Neon (#830): dry run, read the diff, then a live run under the production-confirmation guard.
       Blocked by: 1.2, 2.2, 7.3.
       Demo: the production catalogue holds the tiered list and `status` reports the expected tier allowances.
