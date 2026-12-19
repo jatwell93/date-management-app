@@ -1,6 +1,6 @@
 # Handover: add-base-sku-list
 
-Updated: 2026-12-19 · main at 478be642
+Updated: 2026-12-19 · main at d4b79c92
 
 ## State
 
@@ -22,16 +22,16 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Task 2.2 is done: the workbooks pass a scratch dry run with 0 errors and 0 warnings (6,257 entries; Free 493, Starter 4,507, Professional 1,257). Free plus Starter is exactly at the 5,000 cap, so a refresh that adds a Free or Starter row must demote another. The dry run showed nothing to retire. Next is 7.3, then 7.4; 7.2 is independent. All are owner tasks, and the change is ready to archive once they are ticked.
+Task 2.2 is done: the workbooks pass a scratch dry run with 0 errors and 0 warnings (6,257 entries; Free 493, Starter 4,507, Professional 1,257). Free plus Starter is exactly at the 5,000 cap, so a refresh that adds a Free or Starter row must demote another. The dry run showed nothing to retire. 7.3 (scratch rehearsal) is done, with its run log on the PR that ticks it. It found a sign-up bug with version 2 Clerk tokens (#870), and #871, #872 and #873. It did not isolate the webhook as the trigger of the lock reconcile, because loading base list status also reconciles. Next is 7.4 (publish the filled real workbooks to production); 7.2 is independent. All are owner tasks, and the change is ready to archive once they are ticked.
 
 ## Open PRs
 
-- Tick of task 2.2: opened with this handover.
+- #870 (Clerk token fix), and the tick of task 7.3 opened with this handover.
 
 ## Waiting on the user
 
-- Merge of the task 2.2 tick PR.
-- Owner tasks 7.2, 7.3, 7.4.
+- Merge of #870 and the task 7.3 tick PR.
+- Owner tasks 7.2, 7.4.
 
 ## Decisions
 
