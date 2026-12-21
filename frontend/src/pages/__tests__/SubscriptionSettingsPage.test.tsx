@@ -23,8 +23,15 @@ vi.mock('../../components/SubscriptionDashboard', () => ({
 }));
 
 vi.mock('../../components/UpgradeModal', () => ({
-  UpgradeModal: ({ onSelectPlan }: { onSelectPlan: (tier: string, cycle: string) => void }) => (
+  UpgradeModal: ({
+    onSelectPlan,
+    currentTier,
+  }: {
+    onSelectPlan: (tier: string, cycle: string) => void;
+    currentTier: string;
+  }) => (
     <div>
+      <output data-testid="current-tier">{currentTier}</output>
       <button type="button" onClick={() => onSelectPlan('starter', 'annual')}>
         Select Starter Annual
       </button>
@@ -220,6 +227,32 @@ describe('SubscriptionSettingsPage', () => {
 
     expect(await screen.findByRole('button', { name: /Manage Billing/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /View plans/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['trialing', 'free'],
+    ['canceled', 'free'],
+    ['active', 'professional'],
+  ])('offers plans to a %s professional account as %s', async (status, expected) => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ tierLevel: 'professional', status }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          skus: { current: 0, limit: 50000 },
+          users: { current: 1, limit: 10 },
+          storage: { current: 0, limit: 107374182400 },
+        }),
+      });
+
+    render(<SubscriptionSettingsPage token="test-token" />);
+
+    // 'free' is also the pre-load value, so wait for the fetched data first.
+    await screen.findAllByText('Usage warning');
+    await waitFor(() => expect(screen.getByTestId('current-tier')).toHaveTextContent(expected));
   });
 
   it('does not start Checkout for Enterprise contact sales', async () => {
