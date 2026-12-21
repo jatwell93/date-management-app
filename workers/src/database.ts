@@ -302,7 +302,11 @@ export interface Database extends BaseListDatabase, StoreAreaTemplatesDatabase {
     barcode: string,
     options?: { includeLocked?: boolean },
   ): Promise<Product | null>;
-  findProductBySku(organizationId: string, sku: string): Promise<Product | null>;
+  findProductBySku(
+    organizationId: string,
+    sku: string,
+    options?: { includeLocked?: boolean },
+  ): Promise<Product | null>;
   /**
    * Creates a product unless the organization is at its tier SKU cap, in which
    * case it resolves to `null` without inserting. The cap is checked inside the
@@ -2791,7 +2795,12 @@ export function createWorkersDatabase(env: Env): Database {
       return rows[0] ? mapCreditContextRow<Product>(rows[0] as Record<string, unknown>) : null;
     },
 
-    async findProductBySku(organizationId: string, sku: string): Promise<Product | null> {
+    async findProductBySku(
+      organizationId: string,
+      sku: string,
+      options?: { includeLocked?: boolean },
+    ): Promise<Product | null> {
+      const includeLocked = options?.includeLocked === true;
       const rows = await sql`
         SELECT p.id, p.name, p.barcode, p.sku,
                p.cost_price as "costPrice", p.retail_price as "retailPrice", p.notes,
@@ -2809,7 +2818,7 @@ export function createWorkersDatabase(env: Env): Database {
         LEFT JOIN brands b ON b.id = p.brand_id AND b.organization_id = p.organization_id
         LEFT JOIN suppliers bs ON bs.id = b.supplier_id AND bs.organization_id = b.organization_id
         WHERE p.organization_id = ${organizationId} AND p.sku = ${sku}
-          AND NOT p.locked_over_plan
+          AND (${includeLocked} OR NOT p.locked_over_plan)
         LIMIT 1
       `;
       return rows[0] ? mapCreditContextRow<Product>(rows[0] as Record<string, unknown>) : null;

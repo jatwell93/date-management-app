@@ -144,6 +144,26 @@ describe.each([
     expect(response?.status).toBe(404);
     expect(await response?.json()).toMatchObject({ error: 'Product not found' });
   });
+
+  it('says a product frozen by the plan is unavailable, not missing', async () => {
+    const lookup = vi.fn(async (_org: string, _key: string, options?: object) =>
+      options ? product : null,
+    );
+
+    const response = await send(
+      'GET',
+      `/api/products/${segment}/frozen`,
+      database({ [method]: lookup }),
+    );
+
+    expect(response?.status).toBe(402);
+    const body = await response?.json();
+    expect(body).toEqual({
+      error: 'This product is unavailable on your current plan.',
+      code: 'PRODUCT_OVER_PLAN',
+    });
+    expect(lookup).toHaveBeenLastCalledWith('org_123', 'frozen', { includeLocked: true });
+  });
 });
 
 describe('GET /api/products/:id', () => {

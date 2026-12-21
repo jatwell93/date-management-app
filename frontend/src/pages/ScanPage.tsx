@@ -7,7 +7,8 @@ import { offlineStorage } from '../lib/offline-storage';
 import { calendarDaysUntil } from '../lib/utils';
 import { calculateMarkdownPrice, getMarkdownBandConfig } from '@shared/markdown';
 import { useMarkdownMatrices } from '../hooks/useMarkdownMatrix';
-import { apiService } from '../lib/api.service';
+import { apiService, ApiError } from '../lib/api.service';
+import { PRODUCT_OVER_PLAN_CODE } from '@shared/base-list';
 import { parseGS1Barcode } from '../lib/gs1-parser';
 import { synchronizeOfflineData } from '../lib/sync-manager';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
@@ -63,6 +64,7 @@ export function ScanPage({ token }: ScanPageProps) {
   const [, setSelectedSubDepartment] = useState<string>('');
   const [storeAreas, setStoreAreas] = useState<StoreArea[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [planBlocked, setPlanBlocked] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showNewProductForm, setShowNewProductForm] = useState<boolean>(false);
   const [newProductName, setNewProductName] = useState<string>('');
@@ -161,6 +163,7 @@ export function ScanPage({ token }: ScanPageProps) {
     setProductDetails(null);
     setRecentEntries(null);
     setError(null);
+    setPlanBlocked(false);
     setSuccessMessage(null);
     setShowNewProductForm(false);
     setMarkdownPrice(null);
@@ -197,9 +200,14 @@ export function ScanPage({ token }: ScanPageProps) {
       ? `/products/by-barcode/${barcode}`
       : `/products/by-sku/${barcode}`;
 
-    const primaryResult = await apiService.get<ProductDetails>(primaryEndpoint, authToken);
-    if (primaryResult) {
-      return primaryResult;
+    try {
+      const primaryResult = await apiService.get<ProductDetails>(primaryEndpoint, authToken);
+      if (primaryResult) {
+        return primaryResult;
+      }
+    } catch (err: unknown) {
+      // The API answers 404 for no match: the code may still match the other way.
+      if (!(err instanceof ApiError && err.status === 404)) throw err;
     }
 
     return apiService.get<ProductDetails>(fallbackEndpoint, authToken);
@@ -257,6 +265,7 @@ export function ScanPage({ token }: ScanPageProps) {
 
       await loadProductRelatedData(product, authToken || token);
     } catch (err: unknown) {
+      setPlanBlocked(err instanceof ApiError && err.code === PRODUCT_OVER_PLAN_CODE);
       if (err instanceof Error) {
         if (err.message.includes('404')) {
           setShowNewProductForm(true);
@@ -468,7 +477,12 @@ export function ScanPage({ token }: ScanPageProps) {
             <Scanner onScan={handleBarcodeScan} />
           )}
           <div className={layout.results}>
-            <ScanMessages error={error} successMessage={successMessage} errorRef={errorRef} />
+            <ScanMessages
+              error={error}
+              successMessage={successMessage}
+              errorRef={errorRef}
+              offerUpgrade={planBlocked}
+            />
             {showNewProduct && (
               <NewProductForm
                 barcode={scannedBarcode ?? ''}
