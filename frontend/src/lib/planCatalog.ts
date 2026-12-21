@@ -125,3 +125,31 @@ export function formatPrice(amount: number): string {
 export function tierDisplayName(tier: LaunchTier): string {
   return tier.charAt(0).toUpperCase() + tier.slice(1);
 }
+
+/**
+ * Statuses in which the stored tier is not a subscription the customer holds:
+ * the no-card trial, a finished or lapsed Stripe subscription, or no row at all.
+ * Mirrors the statuses in which the Worker lets a new Stripe subscription take
+ * over the row (`upsertSubscriptionFromStripe`). `past_due` and `incomplete`
+ * are left out on purpose: that subscription is still live, so a second
+ * checkout would be charged and then ignored.
+ */
+const RESUBSCRIBABLE_STATUSES = new Set([
+  'trialing',
+  'canceled',
+  'cancelled',
+  'unpaid',
+  'paused',
+  'incomplete_expired',
+  'expired',
+]);
+
+/** The tier to treat as "Current Plan" when offering checkout. */
+export function subscribedTier(
+  subscription: { tierLevel: TierLevel; status: string } | null | undefined,
+): TierLevel {
+  if (!subscription || RESUBSCRIBABLE_STATUSES.has(subscription.status)) {
+    return 'free';
+  }
+  return subscription.tierLevel;
+}
