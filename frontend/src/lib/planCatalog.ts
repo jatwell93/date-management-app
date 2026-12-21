@@ -128,11 +128,12 @@ export function tierDisplayName(tier: LaunchTier): string {
 
 /**
  * Statuses in which the stored tier is not a subscription the customer holds:
- * the no-card trial, a finished or lapsed Stripe subscription, or no row at all.
- * Mirrors the statuses in which the Worker lets a new Stripe subscription take
- * over the row (`upsertSubscriptionFromStripe`). `past_due` and `incomplete`
- * are left out on purpose: that subscription is still live, so a second
- * checkout would be charged and then ignored.
+ * the no-card trial, a finished or lapsed Stripe subscription, or no row at all
+ * (the API reports `expired`). The Stripe ones are those in which the Worker's
+ * `upsertSubscriptionFromStripe` lets a new subscription take over the row; a
+ * trial row is claimable there because it has no Stripe id. `past_due` and
+ * `incomplete` are left out on purpose: that subscription is still live, so a
+ * second checkout would be charged and then ignored.
  */
 const RESUBSCRIBABLE_STATUSES = new Set([
   'trialing',
