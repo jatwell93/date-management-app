@@ -110,15 +110,8 @@ export function PlanComparison({
           const pricing = getTierPricing(tier, billingCycle);
           const isBusy = busyTier === tier;
 
-          // Featured tier: the first self-serve upgrade above the current plan.
-          const isFeatured =
-            !isCurrentTier && !isDowngrade && !isEnterprise && tierRank(tier) === currentRank + 1;
-
-          const cardEmphasis = isCurrentTier
-            ? 'border-semantic-primary border-2'
-            : isFeatured
-              ? 'bg-semantic-surface-2 border-semantic-border-strong'
-              : '';
+          // Every self-serve upgrade is offered alike: a plain card with a filled button.
+          const canCheckout = !isCurrentTier && !isDowngrade && !isEnterprise;
 
           let buttonLabel: string;
           if (isCurrentTier) buttonLabel = 'Current Plan';
@@ -127,14 +120,12 @@ export function PlanComparison({
           else if (isBusy) buttonLabel = 'Processing...';
           else buttonLabel = 'Upgrade';
 
-          const canCheckout = !isCurrentTier && !isDowngrade && !isEnterprise;
-
           return (
             <Card
               key={tier}
               data-tier={tier}
               data-testid={`tier-card-${tier}`}
-              className={`relative ${cardEmphasis}`}
+              className={`relative ${isCurrentTier ? 'border-semantic-primary border-2' : ''}`}
             >
               {isCurrentTier && (
                 <div
@@ -171,7 +162,7 @@ export function PlanComparison({
               <CardContent>
                 <Button
                   className="w-full min-h-11 mb-4"
-                  variant={isFeatured ? 'default' : 'outline'}
+                  variant={canCheckout ? 'default' : 'outline'}
                   // One checkout at a time: every tier locks while any checkout is in flight.
                   disabled={!canCheckout || busyTier !== null}
                   aria-busy={isBusy || undefined}
