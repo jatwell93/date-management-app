@@ -1,4 +1,4 @@
-import type { TierLevel } from '../types/subscription';
+import type { SubscriptionStatus, TierLevel } from '../types/subscription';
 
 /**
  * Single frontend source of truth for launch-tier pricing and feature copy.
@@ -135,7 +135,7 @@ export function tierDisplayName(tier: LaunchTier): string {
  * `incomplete` are left out on purpose: that subscription is still live, so a
  * second checkout would be charged and then ignored.
  */
-const RESUBSCRIBABLE_STATUSES = new Set([
+const RESUBSCRIBABLE_STATUSES = new Set<SubscriptionStatus>([
   'trialing',
   'canceled',
   'cancelled',
@@ -147,7 +147,7 @@ const RESUBSCRIBABLE_STATUSES = new Set([
 
 /** The tier to treat as "Current Plan" when offering checkout. */
 export function subscribedTier(
-  subscription: { tierLevel: TierLevel; status: string } | null | undefined,
+  subscription: { tierLevel: TierLevel; status: SubscriptionStatus } | null | undefined,
 ): TierLevel {
   if (!subscription || RESUBSCRIBABLE_STATUSES.has(subscription.status)) {
     return 'free';
