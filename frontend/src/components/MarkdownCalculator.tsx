@@ -78,8 +78,7 @@ function lookupErrorMessage(err: unknown): string {
     return 'The product lookup took too long. Scan again, or enter the cost price and expiry date manually.';
   }
   if (isPlanFrozen(err)) return err.message;
-  const message = err instanceof Error ? err.message : '';
-  return message.includes('404') || isNotFound(err)
+  return isNotFound(err)
     ? NO_MATCH_MESSAGE
     : 'We could not look up that product. Enter the cost price and expiry date manually.';
 }
