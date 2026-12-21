@@ -2796,10 +2796,7 @@ async function handleGetProductByBarcode(
 
   const barcode = decodeURIComponent(match[1]);
   return scanLookupResponse(
-    (options) =>
-      options
-        ? db.findProductByBarcode(auth.organizationId, barcode, options)
-        : db.findProductByBarcode(auth.organizationId, barcode),
+    (options) => db.findProductByBarcode(auth.organizationId, barcode, options),
     env,
   );
 }
@@ -2823,10 +2820,7 @@ async function handleGetProductBySku(
 
   const sku = decodeURIComponent(match[1]);
   return scanLookupResponse(
-    (options) =>
-      options
-        ? db.findProductBySku(auth.organizationId, sku, options)
-        : db.findProductBySku(auth.organizationId, sku),
+    (options) => db.findProductBySku(auth.organizationId, sku, options),
     env,
   );
 }

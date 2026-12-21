@@ -129,7 +129,7 @@ describe.each([
 
     expect(response?.status).toBe(200);
     expect(await response?.json()).toEqual(product);
-    expect(lookup).toHaveBeenCalledWith('org_123', decodedKey);
+    expect(lookup).toHaveBeenCalledWith('org_123', decodedKey, undefined);
   });
 
   it('answers 404 when the caller organization has no such product', async () => {
