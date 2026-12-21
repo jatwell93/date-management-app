@@ -87,6 +87,20 @@ describe('BaseListTopUp', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it.each([
+    [{}, 'All base list items for your plan are already in your products.'],
+    [{ skippedNoSupplierSku: 3 }, 'All base list items for your plan with a CH2 code are already'],
+    [{ skippedLimit: 5, limitReached: true }, "No products were added. Your plan's product limit"],
+  ])('explains why nothing was added (%o)', async (outcome, message) => {
+    vi.mocked(apiService.post).mockResolvedValue({ ...result, imported: 0, ...outcome });
+    render(<BaseListTopUp token="t" />);
+
+    fireEvent.click(await button());
+
+    expect(await screen.findByRole('status')).toHaveTextContent(message);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Added 0');
+  });
+
   it('renders nothing when the status cannot be loaded', async () => {
     vi.mocked(apiService.get).mockRejectedValue(new Error('boom'));
     const { container } = render(<BaseListTopUp token="t" />);

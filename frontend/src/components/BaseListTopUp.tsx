@@ -26,7 +26,20 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : 'Could not add the base list products.';
 }
 
+/** For a top-up that added nothing: full plan, or nothing left to add. */
+function nothingAddedMessage(result: AdoptBaseListResult): string {
+  if (result.limitReached) {
+    return "No products were added. Your plan's product limit was reached.";
+  }
+  if (result.skippedNoSupplierSku > 0) {
+    const supplier = SUPPLIER_LABELS[result.supplier];
+    return `All base list items for your plan with a ${supplier} code are already in your products.`;
+  }
+  return 'All base list items for your plan are already in your products.';
+}
+
 function resultMessage(result: AdoptBaseListResult): string {
+  if (result.imported === 0) return nothingAddedMessage(result);
   const added = `Added ${result.imported} products from the base list.`;
   return result.limitReached ? `${added} Your plan's product limit was reached.` : added;
 }

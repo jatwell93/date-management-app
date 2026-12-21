@@ -117,6 +117,8 @@ import {
   baseListTierLevel,
   parseAdoptBaseListBody,
   parseSyncBaseListBody,
+  PRODUCT_OVER_PLAN_CODE,
+  PRODUCT_OVER_PLAN_MESSAGE,
   type AdoptBaseListResult,
   type BaseListStatus,
   type ParseAdoptResult,
@@ -809,6 +811,7 @@ import {
   type Supplier,
   type SupplierWriteData,
   type UsageCounts,
+  type Product,
 } from './database';
 import { isReferentialError } from './tenant-references';
 import { SignJWT, jwtVerify } from 'jose';
@@ -2754,6 +2757,27 @@ async function handleRecordCreditClaimOutcome(
 }
 
 /**
+ * The answer to a scan lookup, given a lookup already scoped to the caller's
+ * organization. A product frozen by the plan limit is reported as such (402),
+ * so it does not read as a code that matches nothing.
+ */
+async function scanLookupResponse(
+  find: (options?: { includeLocked: boolean }) => Promise<Product | null>,
+  env: Env,
+): Promise<Response> {
+  const product = await find();
+  if (product) return jsonResponse(product, 200, env);
+  if (await find({ includeLocked: true })) {
+    return jsonResponse(
+      { error: PRODUCT_OVER_PLAN_MESSAGE, code: PRODUCT_OVER_PLAN_CODE },
+      402,
+      env,
+    );
+  }
+  return errorResponse('Product not found', 404, env);
+}
+
+/**
  * GET /api/products/by-barcode/:barcode
  */
 async function handleGetProductByBarcode(
@@ -2771,11 +2795,10 @@ async function handleGetProductByBarcode(
   }
 
   const barcode = decodeURIComponent(match[1]);
-  const product = await db.findProductByBarcode(auth.organizationId, barcode);
-  if (!product) {
-    return errorResponse('Product not found', 404, env);
-  }
-  return jsonResponse(product, 200, env);
+  return scanLookupResponse(
+    (options) => db.findProductByBarcode(auth.organizationId, barcode, options),
+    env,
+  );
 }
 
 /**
@@ -2796,11 +2819,10 @@ async function handleGetProductBySku(
   }
 
   const sku = decodeURIComponent(match[1]);
-  const product = await db.findProductBySku(auth.organizationId, sku);
-  if (!product) {
-    return errorResponse('Product not found', 404, env);
-  }
-  return jsonResponse(product, 200, env);
+  return scanLookupResponse(
+    (options) => db.findProductBySku(auth.organizationId, sku, options),
+    env,
+  );
 }
 
 /**

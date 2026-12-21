@@ -70,6 +70,10 @@ export interface BaseListStatus {
   availableBySupplier: Record<BaseListSupplier, number>;
 }
 
+/** A scan lookup that matched a product frozen by the plan's product limit. */
+export const PRODUCT_OVER_PLAN_CODE = 'PRODUCT_OVER_PLAN';
+export const PRODUCT_OVER_PLAN_MESSAGE = 'This product is unavailable on your current plan.';
+
 /**
  * The base-list tier level a subscription tier unlocks: Free rows for Free, Free
  * and Starter rows for Starter, every listed row for Professional and above.
