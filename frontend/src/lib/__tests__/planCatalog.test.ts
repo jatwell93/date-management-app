@@ -56,11 +56,11 @@ describe('planCatalog', () => {
     'paused',
     'incomplete_expired',
     'expired',
-  ])('offers every paid tier to a %s account', (status) => {
+  ] as const)('offers every paid tier to a %s account', (status) => {
     expect(subscribedTier({ tierLevel: 'professional', status })).toBe('free');
   });
 
-  it.each(['active', 'past_due', 'incomplete'])(
+  it.each(['active', 'past_due', 'incomplete'] as const)(
     'keeps the stored tier current while the subscription is %s',
     (status) => {
       expect(subscribedTier({ tierLevel: 'starter', status })).toBe('starter');
