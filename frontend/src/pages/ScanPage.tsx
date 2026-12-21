@@ -7,8 +7,8 @@ import { offlineStorage } from '../lib/offline-storage';
 import { calendarDaysUntil } from '../lib/utils';
 import { calculateMarkdownPrice, getMarkdownBandConfig } from '@shared/markdown';
 import { useMarkdownMatrices } from '../hooks/useMarkdownMatrix';
-import { apiService, ApiError } from '../lib/api.service';
-import { PRODUCT_OVER_PLAN_CODE } from '@shared/base-list';
+import { apiService } from '../lib/api.service';
+import { isNotFound, isPlanFrozen } from '../lib/api-errors';
 import { parseGS1Barcode } from '../lib/gs1-parser';
 import { synchronizeOfflineData } from '../lib/sync-manager';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
@@ -207,7 +207,7 @@ export function ScanPage({ token }: ScanPageProps) {
       }
     } catch (err: unknown) {
       // The API answers 404 for no match: the code may still match the other way.
-      if (!(err instanceof ApiError && err.status === 404)) throw err;
+      if (!isNotFound(err)) throw err;
     }
 
     return apiService.get<ProductDetails>(fallbackEndpoint, authToken);
@@ -265,7 +265,7 @@ export function ScanPage({ token }: ScanPageProps) {
 
       await loadProductRelatedData(product, authToken || token);
     } catch (err: unknown) {
-      setPlanBlocked(err instanceof ApiError && err.code === PRODUCT_OVER_PLAN_CODE);
+      setPlanBlocked(isPlanFrozen(err));
       if (err instanceof Error) {
         if (err.message.includes('404')) {
           setShowNewProductForm(true);

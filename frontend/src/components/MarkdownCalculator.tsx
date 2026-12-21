@@ -5,8 +5,8 @@ import { Label } from './ui/label';
 import { Button } from './ui/button';
 import { Scanner } from './Scanner';
 import { Link } from 'react-router-dom';
-import { apiService, ApiError } from '../lib/api.service';
-import { PRODUCT_OVER_PLAN_CODE } from '@shared/base-list';
+import { apiService } from '../lib/api.service';
+import { isNotFound, isPlanFrozen } from '../lib/api-errors';
 import { calculateMarkdownPrice, getMarkdownLevelForDays } from '@shared/markdown';
 import { HardwareScanResult } from '../types/handheld';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
@@ -68,27 +68,18 @@ async function findProduct(
     if (product) return product;
   } catch (err: unknown) {
     // The API answers 404 for no match: the code may still match the other way.
-    if (!isApiError(err, 404)) throw err;
+    if (!isNotFound(err)) throw err;
   }
   return apiService.get<ProductDetails | null>(second, apiToken, signal);
-}
-
-function isApiError(err: unknown, status: number): boolean {
-  return err instanceof ApiError && err.status === status;
-}
-
-/** The scanned product is frozen by the plan's product limit. */
-function isPlanFrozen(err: unknown): boolean {
-  return err instanceof ApiError && err.code === PRODUCT_OVER_PLAN_CODE;
 }
 
 function lookupErrorMessage(err: unknown): string {
   if (err instanceof ScanLookupTimeoutError) {
     return 'The product lookup took too long. Scan again, or enter the cost price and expiry date manually.';
   }
-  if (isPlanFrozen(err)) return (err as ApiError).message;
+  if (isPlanFrozen(err)) return err.message;
   const message = err instanceof Error ? err.message : '';
-  return message.includes('404') || isApiError(err, 404)
+  return message.includes('404') || isNotFound(err)
     ? NO_MATCH_MESSAGE
     : 'We could not look up that product. Enter the cost price and expiry date manually.';
 }

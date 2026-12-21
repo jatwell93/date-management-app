@@ -95,6 +95,13 @@ describe('TrialBanner', () => {
     );
   });
 
+  it('still renders for a tier name it does not know, without a price', async () => {
+    renderWith(paid({ status: 'ACTIVE', tierLevel: 'legacy', effectiveTierLevel: 'legacy' }));
+
+    const banner = await screen.findByText(/active subscription: legacy/i);
+    expect(banner).not.toHaveTextContent('A$');
+  });
+
   it('lets users dismiss the trial CTA for the current page session', async () => {
     render(
       <BrowserRouter>

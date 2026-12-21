@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Button } from './ui/button';
 import { Card, CardContent } from './ui/card';
-import { formatPrice, getTierPricing, tierDisplayName, type LaunchTier } from '../lib/planCatalog';
+import { LAUNCH_TIERS, formatPrice, getTierPricing, tierDisplayName } from '../lib/planCatalog';
 import { buildApiUrl } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
@@ -196,10 +196,10 @@ export function TrialBanner({ token }: TrialBannerProps) {
   }
 
   if (isPaidTier && subscription) {
-    // The Worker normalizes both tier fields to a launch tier.
-    const tier = tierLevel as LaunchTier;
+    // An unrecognised tier name still shows, just without a price.
+    const tier = LAUNCH_TIERS.find((known) => known === tierLevel);
     const cycle = subscription.billingCycle === 'annual' ? 'annual' : 'monthly';
-    const { monthlyEquivalent } = getTierPricing(tier, cycle);
+    const monthlyEquivalent = tier ? getTierPricing(tier, cycle).monthlyEquivalent : null;
 
     return (
       <div className="w-full mb-4">
@@ -210,7 +210,7 @@ export function TrialBanner({ token }: TrialBannerProps) {
                 <div className="size-2 rounded-full bg-semantic-success" />
                 <div>
                   <p className="text-sm font-medium text-semantic-success-muted-foreground">
-                    Active subscription: {tierDisplayName(tier)}
+                    Active subscription: {tier ? tierDisplayName(tier) : tierLevel}
                     {monthlyEquivalent !== null && ` (A$${formatPrice(monthlyEquivalent)}/month)`}
                   </p>
                   <p className="text-sm text-semantic-success-muted-foreground">
