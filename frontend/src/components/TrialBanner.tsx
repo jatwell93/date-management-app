@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Button } from './ui/button';
 import { Card, CardContent } from './ui/card';
+import { formatPrice, getTierPricing, tierDisplayName, type LaunchTier } from '../lib/planCatalog';
 import { buildApiUrl } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
 interface SubscriptionTierResponse {
   status: 'ACTIVE' | 'TRIALING' | 'EXPIRED' | 'CANCELED';
   tierLevel: string;
+  /** The tier entitled now: `free` once a cancellation or trial has lapsed. */
+  effectiveTierLevel?: string;
   trialEndDate: string | null;
   trialStartedAt: string | null;
   trialConvertedAt: string | null;
@@ -81,8 +84,12 @@ export function TrialBanner({ token }: TrialBannerProps) {
   }
 
   const { isInTrial, isTrialExpired, subscription, tierLimits } = trialStatus;
-  const tierLevel = subscription?.tierLevel?.toLowerCase() || 'free';
+  const storedTier = subscription?.tierLevel?.toLowerCase() || 'free';
+  const tierLevel = subscription?.effectiveTierLevel?.toLowerCase() || storedTier;
   const isPaidTier = tierLevel !== 'free' && !isInTrial;
+  // A paid subscription that ended: the limits are Free, so the banner says so.
+  const hasLapsed =
+    tierLevel === 'free' && (storedTier !== 'free' || subscription?.status === 'CANCELED');
 
   const daysRemaining = subscription?.daysRemaining ?? 0;
   if (isInTrial && daysRemaining > 0) {
@@ -159,7 +166,7 @@ export function TrialBanner({ token }: TrialBannerProps) {
     );
   }
 
-  if (isTrialExpired) {
+  if (isTrialExpired || hasLapsed) {
     return (
       <div className="w-full mb-4">
         <Card className="bg-semantic-surface-2 border-semantic-surface-4">
@@ -169,7 +176,9 @@ export function TrialBanner({ token }: TrialBannerProps) {
                 <div className="size-2 rounded-full bg-semantic-text-tertiary" />
                 <div>
                   <p className="text-sm font-medium text-semantic-text-primary">
-                    You're on the Starter plan (trial expired)
+                    {isTrialExpired
+                      ? "You're on the Free plan (trial expired)"
+                      : "You're on the Free plan"}
                   </p>
                   <p className="text-sm text-semantic-text-secondary">
                     Limited to {tierLimits.maxProducts} products and {tierLimits.maxUsers} user
@@ -187,8 +196,10 @@ export function TrialBanner({ token }: TrialBannerProps) {
   }
 
   if (isPaidTier && subscription) {
-    const billingCycle = subscription.billingCycle || 'monthly';
-    const price = billingCycle === 'annual' ? '$19/month' : '$29/month';
+    // The Worker normalizes both tier fields to a launch tier.
+    const tier = tierLevel as LaunchTier;
+    const cycle = subscription.billingCycle === 'annual' ? 'annual' : 'monthly';
+    const { monthlyEquivalent } = getTierPricing(tier, cycle);
 
     return (
       <div className="w-full mb-4">
@@ -199,8 +210,8 @@ export function TrialBanner({ token }: TrialBannerProps) {
                 <div className="size-2 rounded-full bg-semantic-success" />
                 <div>
                   <p className="text-sm font-medium text-semantic-success-muted-foreground">
-                    Active subscription: {tierLevel.charAt(0).toUpperCase() + tierLevel.slice(1)} (
-                    {price})
+                    Active subscription: {tierDisplayName(tier)}
+                    {monthlyEquivalent !== null && ` (A$${formatPrice(monthlyEquivalent)}/month)`}
                   </p>
                   <p className="text-sm text-semantic-success-muted-foreground">
                     {tierLimits.maxProducts} products,{' '}
