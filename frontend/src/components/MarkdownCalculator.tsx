@@ -4,7 +4,9 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Button } from './ui/button';
 import { Scanner } from './Scanner';
+import { Link } from 'react-router-dom';
 import { apiService } from '../lib/api.service';
+import { isNotFound, isPlanFrozen } from '../lib/api-errors';
 import { calculateMarkdownPrice, getMarkdownLevelForDays } from '@shared/markdown';
 import { HardwareScanResult } from '../types/handheld';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
@@ -61,16 +63,22 @@ async function findProduct(
   const bySku = `/products/by-sku/${input}`;
   const byBarcode = `/products/by-barcode/${input}`;
   const [first, second] = input.length <= 8 ? [bySku, byBarcode] : [byBarcode, bySku];
-  const product = await apiService.get<ProductDetails | null>(first, apiToken, signal);
-  return product ?? apiService.get<ProductDetails | null>(second, apiToken, signal);
+  try {
+    const product = await apiService.get<ProductDetails | null>(first, apiToken, signal);
+    if (product) return product;
+  } catch (err: unknown) {
+    // The API answers 404 for no match: the code may still match the other way.
+    if (!isNotFound(err)) throw err;
+  }
+  return apiService.get<ProductDetails | null>(second, apiToken, signal);
 }
 
 function lookupErrorMessage(err: unknown): string {
   if (err instanceof ScanLookupTimeoutError) {
     return 'The product lookup took too long. Scan again, or enter the cost price and expiry date manually.';
   }
-  const message = err instanceof Error ? err.message : '';
-  return message.includes('404')
+  if (isPlanFrozen(err)) return err.message;
+  return isNotFound(err)
     ? NO_MATCH_MESSAGE
     : 'We could not look up that product. Enter the cost price and expiry date manually.';
 }
@@ -88,6 +96,7 @@ export function MarkdownCalculator({ token }: MarkdownCalculatorProps) {
   const [scannedInput, setScannedInput] = useState<string | null>(null);
   const [productDetails, setProductDetails] = useState<ProductDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [planBlocked, setPlanBlocked] = useState(false);
   const [validationError, setValidationError] = useState<ValidationError | null>(null);
   const costPriceRef = useRef<HTMLInputElement>(null);
   const expiryDateRef = useRef<HTMLInputElement>(null);
@@ -121,6 +130,7 @@ export function MarkdownCalculator({ token }: MarkdownCalculatorProps) {
     setProductDetails(null);
     setMarkdownResult(null);
     setError(null);
+    setPlanBlocked(false);
     setValidationError(null);
 
     if (!token) {
@@ -143,7 +153,10 @@ export function MarkdownCalculator({ token }: MarkdownCalculatorProps) {
       setProductDetails(product);
       setCostPrice(isUsableCost(product.costPrice) ? String(product.costPrice) : '');
     } catch (err: unknown) {
-      if (scan.isCurrent()) setError(lookupErrorMessage(err));
+      if (scan.isCurrent()) {
+        setError(lookupErrorMessage(err));
+        setPlanBlocked(isPlanFrozen(err));
+      }
     } finally {
       scan.finish();
     }
@@ -253,6 +266,11 @@ export function MarkdownCalculator({ token }: MarkdownCalculatorProps) {
                 className="min-w-0 break-words text-sm text-semantic-critical-muted-foreground"
               >
                 {error}
+                {planBlocked && (
+                  <Link to="/upgrade" className="ml-2 font-medium underline">
+                    View plans
+                  </Link>
+                )}
               </p>
             )}
 

@@ -65,6 +65,9 @@ const StoreAreaManagementPage = React.lazy(() =>
 const CSVUploadPage = React.lazy(() =>
   import('./pages/CSVUploadPage').then((module) => ({ default: module.CSVUploadPage })),
 );
+const ProductsPage = React.lazy(() =>
+  import('./pages/ProductsPage').then((module) => ({ default: module.ProductsPage })),
+);
 const DetailedExpiryReportPage = React.lazy(() =>
   import('./pages/DetailedExpiryReportPage').then((module) => ({
     default: module.DetailedExpiryReportPage,
@@ -345,6 +348,45 @@ function renderAdminElement(
   return element;
 }
 
+function renderPlatformAdminElement(
+  isLoggedIn: boolean,
+  isPlatformAdmin: boolean,
+  element: React.ReactNode,
+) {
+  if (isLoggedIn && isPlatformAdmin) return element;
+  return <Navigate to={isLoggedIn ? '/scan' : '/login'} replace />;
+}
+
+function adminRoutes(isLoggedIn: boolean, token: string | null) {
+  return (
+    <>
+      <Route
+        path="/user-management"
+        element={renderSignedInElement(isLoggedIn, <UserManagementPage />)}
+      />
+      <Route
+        path="/store-area-management"
+        element={renderSignedInElement(isLoggedIn, <StoreAreaManagementPage token={token} />)}
+      />
+      <Route
+        path="/products"
+        element={renderSignedInElement(isLoggedIn, <ProductsPage token={token} />)}
+      />
+      <Route
+        path="/csv-upload"
+        element={renderSignedInElement(isLoggedIn, <CSVUploadPage token={token} />)}
+      />
+      <Route
+        path="/expiry-import"
+        element={renderSignedInElement(
+          isLoggedIn,
+          <CSVUploadPage token={token} defaultImportType="expiry-list" />,
+        )}
+      />
+    </>
+  );
+}
+
 function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: AppRoutesProps) {
   const hasAdminPermissions =
     !!effectiveUserRole && hasPermission(effectiveUserRole, PERMISSIONS.MANAGE_MEMBERS);
@@ -384,7 +426,10 @@ function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: Ap
         <Route path="/sentry-test" element={renderSignedInElement(isLoggedIn, <SentryTest />)} />
         <Route
           path="/dashboard"
-          element={renderSignedInElement(isLoggedIn, <DashboardPage token={token} />)}
+          element={renderSignedInElement(
+            isLoggedIn,
+            <DashboardPage token={token} role={effectiveUserRole} />,
+          )}
         />
         <Route
           path="/reports"
@@ -414,13 +459,11 @@ function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: Ap
         />
         <Route
           path="/platform/catalogue"
-          element={
-            isLoggedIn && isPlatformAdmin ? (
-              <PlatformCataloguePage token={token} />
-            ) : (
-              <Navigate to={isLoggedIn ? '/scan' : '/login'} replace />
-            )
-          }
+          element={renderPlatformAdminElement(
+            isLoggedIn,
+            isPlatformAdmin,
+            <PlatformCataloguePage token={token} />,
+          )}
         />
         <Route
           path="/usage-report"
@@ -436,29 +479,7 @@ function AppRoutes({ isLoggedIn, effectiveUserRole, token, isPlatformAdmin }: Ap
           path="/subscription"
           element={renderSignedInElement(isLoggedIn, <SubscriptionSettingsPage token={token} />)}
         />
-        {hasAdminPermissions && (
-          <>
-            <Route
-              path="/user-management"
-              element={renderSignedInElement(isLoggedIn, <UserManagementPage />)}
-            />
-            <Route
-              path="/store-area-management"
-              element={renderSignedInElement(isLoggedIn, <StoreAreaManagementPage token={token} />)}
-            />
-            <Route
-              path="/csv-upload"
-              element={renderSignedInElement(isLoggedIn, <CSVUploadPage token={token} />)}
-            />
-            <Route
-              path="/expiry-import"
-              element={renderSignedInElement(
-                isLoggedIn,
-                <CSVUploadPage token={token} defaultImportType="expiry-list" />,
-              )}
-            />
-          </>
-        )}
+        {hasAdminPermissions && adminRoutes(isLoggedIn, token)}
         <Route path="*" element={<Navigate to="/login" />} />
       </Routes>
     </React.Suspense>

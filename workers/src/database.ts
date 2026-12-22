@@ -57,6 +57,10 @@ import {
 import { createSupplierCreditDatabase } from './supplier-credit-database';
 import { createBaseListDatabase, type BaseListDatabase } from './base-list-database';
 import {
+  createStoreAreaTemplatesDatabase,
+  type StoreAreaTemplatesDatabase,
+} from './store-area-templates-database';
+import {
   createCreditClaimDatabase,
   type BuildClaimInput,
   type ClaimOutcome,
@@ -93,7 +97,7 @@ const TERMINAL_INVENTORY_STATUSES = [
 /**
  * Database wrapper providing typed query methods
  */
-export interface Database extends BaseListDatabase {
+export interface Database extends BaseListDatabase, StoreAreaTemplatesDatabase {
   sql: NeonQueryFunction<false, false>;
 
   // User queries
@@ -114,7 +118,8 @@ export interface Database extends BaseListDatabase {
     options?: { limit?: number; offset?: number; search?: string },
   ): Promise<Product[]>;
   findProductById(organizationId: string, id: number): Promise<Product | null>;
-  countProducts(organizationId: string, search?: string): Promise<number>;
+  /** Counts every product; `visibleOnly` leaves out those locked over plan, matching `findProducts`. */
+  countProducts(organizationId: string, search?: string, visibleOnly?: boolean): Promise<number>;
   findExcessProducts(organizationId: string, maxSkus: number): Promise<ExcessProduct[]>;
   deleteProduct(organizationId: string, id: number): Promise<DeleteProductResult>;
 
@@ -288,8 +293,20 @@ export interface Database extends BaseListDatabase {
   ): Promise<ExpiredItemTransaction>;
 
   // Product CRUD (scan flow)
-  findProductByBarcode(organizationId: string, barcode: string): Promise<Product | null>;
-  findProductBySku(organizationId: string, sku: string): Promise<Product | null>;
+  /**
+   * Products locked over plan are not found, so they cannot be added to. Pass
+   * `includeLocked` where the product only identifies existing inventory.
+   */
+  findProductByBarcode(
+    organizationId: string,
+    barcode: string,
+    options?: { includeLocked?: boolean },
+  ): Promise<Product | null>;
+  findProductBySku(
+    organizationId: string,
+    sku: string,
+    options?: { includeLocked?: boolean },
+  ): Promise<Product | null>;
   /**
    * Creates a product unless the organization is at its tier SKU cap, in which
    * case it resolves to `null` without inserting. The cap is checked inside the
@@ -426,6 +443,8 @@ export interface Product extends MarkdownCreditContext {
   barcode: string | null;
   sku: string | null;
   costPrice: number | null;
+  /** Cost estimated when the base list was adopted; null for the store's own products. */
+  baseListCostPrice?: number | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -1446,6 +1465,7 @@ export function createWorkersDatabase(env: Env): Database {
     ...createSupplierCreditDatabase(sql),
     ...createCreditClaimDatabase(sql),
     ...createBaseListDatabase(sql),
+    ...createStoreAreaTemplatesDatabase(sql),
 
     // User queries
     async findUserById(id: number): Promise<User | null> {
@@ -1486,10 +1506,12 @@ export function createWorkersDatabase(env: Env): Database {
         // across every tenant.
         return (await sql`
           SELECT id, name, barcode, sku,
-                 cost_price as "costPrice", notes,
+                 cost_price as "costPrice",
+                 base_list_cost_price as "baseListCostPrice", notes,
                  created_at as "createdAt", updated_at as "updatedAt"
           FROM products
           WHERE organization_id = ${organizationId}
+            AND NOT locked_over_plan
             AND (name ILIKE ${searchPattern}
               OR barcode ILIKE ${searchPattern}
               OR sku ILIKE ${searchPattern})
@@ -1500,10 +1522,12 @@ export function createWorkersDatabase(env: Env): Database {
 
       return (await sql`
         SELECT id, name, barcode, sku,
-               cost_price as "costPrice", notes,
+               cost_price as "costPrice",
+               base_list_cost_price as "baseListCostPrice", notes,
                created_at as "createdAt", updated_at as "updatedAt"
         FROM products
         WHERE organization_id = ${organizationId}
+          AND NOT locked_over_plan
         ORDER BY name ASC
         LIMIT ${limit} OFFSET ${offset}
       `) as Product[];
@@ -1521,13 +1545,18 @@ export function createWorkersDatabase(env: Env): Database {
       return (rows[0] as Product) || null;
     },
 
-    async countProducts(organizationId: string, search?: string): Promise<number> {
+    async countProducts(
+      organizationId: string,
+      search?: string,
+      visibleOnly = false,
+    ): Promise<number> {
       if (search) {
         const searchPattern = `%${search}%`;
         // Parenthesised for the same precedence reason as findProducts above.
         const rows = await sql`
           SELECT COUNT(*)::int as count FROM products
           WHERE organization_id = ${organizationId}
+            AND (NOT ${visibleOnly} OR NOT locked_over_plan)
             AND (name ILIKE ${searchPattern}
               OR barcode ILIKE ${searchPattern}
               OR sku ILIKE ${searchPattern})
@@ -1537,6 +1566,7 @@ export function createWorkersDatabase(env: Env): Database {
       const rows = await sql`
         SELECT COUNT(*)::int as count FROM products
         WHERE organization_id = ${organizationId}
+          AND (NOT ${visibleOnly} OR NOT locked_over_plan)
       `;
       return rows[0]?.count || 0;
     },
@@ -2736,7 +2766,12 @@ export function createWorkersDatabase(env: Env): Database {
     },
 
     // ---- Product CRUD (scan flow) ----
-    async findProductByBarcode(organizationId: string, barcode: string): Promise<Product | null> {
+    async findProductByBarcode(
+      organizationId: string,
+      barcode: string,
+      options?: { includeLocked?: boolean },
+    ): Promise<Product | null> {
+      const includeLocked = options?.includeLocked === true;
       const rows = await sql`
         SELECT p.id, p.name, p.barcode, p.sku,
                p.cost_price as "costPrice", p.retail_price as "retailPrice", p.notes,
@@ -2754,12 +2789,18 @@ export function createWorkersDatabase(env: Env): Database {
         LEFT JOIN brands b ON b.id = p.brand_id AND b.organization_id = p.organization_id
         LEFT JOIN suppliers bs ON bs.id = b.supplier_id AND bs.organization_id = b.organization_id
         WHERE p.organization_id = ${organizationId} AND p.barcode = ${barcode}
+          AND (${includeLocked} OR NOT p.locked_over_plan)
         LIMIT 1
       `;
       return rows[0] ? mapCreditContextRow<Product>(rows[0] as Record<string, unknown>) : null;
     },
 
-    async findProductBySku(organizationId: string, sku: string): Promise<Product | null> {
+    async findProductBySku(
+      organizationId: string,
+      sku: string,
+      options?: { includeLocked?: boolean },
+    ): Promise<Product | null> {
+      const includeLocked = options?.includeLocked === true;
       const rows = await sql`
         SELECT p.id, p.name, p.barcode, p.sku,
                p.cost_price as "costPrice", p.retail_price as "retailPrice", p.notes,
@@ -2777,6 +2818,7 @@ export function createWorkersDatabase(env: Env): Database {
         LEFT JOIN brands b ON b.id = p.brand_id AND b.organization_id = p.organization_id
         LEFT JOIN suppliers bs ON bs.id = b.supplier_id AND bs.organization_id = b.organization_id
         WHERE p.organization_id = ${organizationId} AND p.sku = ${sku}
+          AND (${includeLocked} OR NOT p.locked_over_plan)
         LIMIT 1
       `;
       return rows[0] ? mapCreditContextRow<Product>(rows[0] as Record<string, unknown>) : null;

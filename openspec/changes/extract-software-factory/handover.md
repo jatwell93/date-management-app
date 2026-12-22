@@ -6,7 +6,7 @@ Updated: 2026-11-24 · main at 0b7f85bf0 · software-factory main at `efb8435` (
 
 Groups 1 to 4 are done. `jatwell93/software-factory` (public, GPL-3.0) holds the schema, adapter contract, OpenSpec adapter, scripts, reusable workflows, five skills, digest and the setup CLI. This repo runs it pinned to `07a9dcac600ccda4f52a59961eb5ab2d99bbf42f` (#797). The `docs/` folder now has the quickstart, the factory guide (moved in, generalised) and owner setup (#38).
 
-Task 5.1 ran on the private Python repo `jatwell93/time-planner`: `init`, `doctor`, the owner steps, plan PR #8, then change `weekly-plan-model` ran to a merged PR #9 (tasks 1.1 to 1.3 and the archive on one per-change PR). It found six factory bugs, all fixed and live in time-planner at pin `c099f2c`: private-repo token scopes (software-factory #31), no OpenSpec CLI on a project without `package.json` (#32), the factory not asked after reviews settle (#33), required statuses never posted for a head (#34), plus earlier #29 (owner-setup doc) and CRLF compare. The full log, one entry per gap, is `C:\Users\josha\proof-5-1-log.md` (outside both repos: copy it into "5.1 gaps" below when the proof ends).
+Task 5.1 ran on the private Python repo `jatwell93/time-planner`: `init`, `doctor`, the owner steps, plan PR #8, then change `weekly-plan-model` ran to a merged PR #9 (tasks 1.1 to 1.3 and the archive on one per-change PR). It found six factory bugs, all fixed and live in time-planner at pin `c099f2c`: private-repo token scopes (software-factory #31), no OpenSpec CLI on a project without `package.json` (#32), the factory not asked after reviews settle (#33), required statuses never posted for a head (#34), plus earlier #29 (owner-setup doc) and CRLF compare. The full log, one entry per gap, is `C:\Users\USER\proof-5-1-log.md` (outside both repos: copy it into "5.1 gaps" below when the proof ends).
 
 The second change, `habit-tracking`, ran to a merged per-change PR #19 (tasks 1.1 to 1.3 plus the archive) and found two more bugs: the babysit pass could not read CI on a private repo (software-factory #35 saves the CI state before the agent starts) and the no-go guard fails an owner edit of a protected path made on a factory PR (worked around: the owner task went on its own PR, time-planner #20). Time-planner is pinned to `8791ba1`. 5.1 is ticked; the gaps are below.
 
@@ -46,7 +46,7 @@ The second change, `habit-tracking`, ran to a merged per-change PR #19 (tasks 1.
 
 ## 5.1 gaps
 
-From `C:\Users\josha\proof-5-1-log.md`, two changes on a private Python repo (`jatwell93/time-planner`). Owner touches logged over both changes: plan PRs merged (2), final PRs merged (2), "Approve and run workflows" clicks (2), `needs-human` removals (1), close and reopen of a PR (2), one stray PR to make required checks appear (1), plus merges of factory fixes and time-planner pin moves (not counted one by one). Most are fixes for the bugs below, not steady-state touches.
+From `C:\Users\USER\proof-5-1-log.md`, two changes on a private Python repo (`jatwell93/time-planner`). Owner touches logged over both changes: plan PRs merged (2), final PRs merged (2), "Approve and run workflows" clicks (2), `needs-human` removals (1), close and reopen of a PR (2), one stray PR to make required checks appear (1), plus merges of factory fixes and time-planner pin moves (not counted one by one). Most are fixes for the bugs below, not steady-state touches.
 
 Fixed in software-factory:
 
