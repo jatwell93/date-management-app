@@ -79,5 +79,8 @@
   },
   "dependencies": {
     "pg": "8.23.1"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   }
 }
