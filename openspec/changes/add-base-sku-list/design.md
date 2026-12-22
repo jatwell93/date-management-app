@@ -42,13 +42,15 @@ See `proposal.md` for motivation. Current state that shapes the approach:
 Add `base_tier smallint` (NULL means not in the base list; CHECK in 1 Free, 2 Starter, 3 Professional) to `master_catalogue_entries`. A store's allowance is `base_tier <= tierLevel(org)`, computed on the server. Free is therefore always a subset of Starter, and Starter of Professional.
 
 The tier comes straight from the owner's 0/1 flags:
+
 - `500-list = 1` gives 1.
 - Otherwise `5000-list = 1` gives 2.
 - Otherwise the row gets 3.
 
 A missing flag column reads as 0, so the ethicals workbook needs a `5000-list` column of 1s (owner task 2.2). Ordering inside a tier is by entry `id`, which is stable across refreshes because upserts keep ids.
 
-*Rejected:*
+_Rejected:_
+
 - A numeric rank. The owner thinks in tiers, a rank is 6,000 numbers to keep unique, and a converter would silently cut overflow.
 - Three tier tables or CSVs, which would drift.
 
@@ -56,32 +58,34 @@ A missing flag column reads as 0, so the ethicals workbook needs a `5000-list` c
 
 The seeder picks the layout by the presence of a `Department Description` header. Legacy workbooks keep working.
 
-| Owner header | Stored in |
-|---|---|
-| `Item Description` | `description` |
-| `Department Description` | `category` |
-| `Category Description` | `sub_category` |
-| `Price` | `rrp` |
-| `Brand` | `brand_name` |
-| `API PDE` / `Sigma PDE` / `CH2 PDE` | `api_sku` / `sigma_sku` / `ch2_sku` |
-| `Aliases` | primary `barcode` + `alt_barcodes` (below) |
-| `500-list`, `5000-list` | `base_tier` |
+| Owner header                        | Stored in                                  |
+| ----------------------------------- | ------------------------------------------ |
+| `Item Description`                  | `description`                              |
+| `Department Description`            | `category`                                 |
+| `Category Description`              | `sub_category`                             |
+| `Price`                             | `rrp`                                      |
+| `Brand`                             | `brand_name`                               |
+| `API PDE` / `Sigma PDE` / `CH2 PDE` | `api_sku` / `sigma_sku` / `ch2_sku`        |
+| `Aliases`                           | primary `barcode` + `alt_barcodes` (below) |
+| `500-list`, `5000-list`             | `base_tier`                                |
 
 DB columns are not renamed, which leaves enrichment untouched. The CLI accepts several workbook paths in one run and reads each workbook's first sheet only. The fos file's stale `Sheet2` (an old sample whose barcodes Excel corrupted to scientific notation) is never read.
 
 **Normalisation:**
+
 - A numeric API code shorter than 6 digits is zero-padded to 6. This matches the old sample's `017596` style; the 7-digit codes are left alone.
 - A supplier code of `0` or blank is NULL.
 - `Aliases` is parsed as a tuple of strings, never `eval`ed. Every token of 8 or 12 to 14 digits that is not one of the row's supplier codes is a barcode.
 - The primary barcode is the first 13-digit token, else the first 12-, 14- or 8-digit token. The rest go to `alt_barcodes text[]`.
 
 **Validation:**
+
 - A barcode, primary or alternate, on two rows across all workbooks is an error that refuses the publish. Eight exist today.
 - Tier caps (Free ≤ 500, Free + Starter ≤ 5,000, listed ≤ 50,000) are checked before any write. Today Starter is 5,108, so 108 rows must be trimmed.
 - A row with no barcode (87 today) is skipped. A row with no price (387 today) is stored with `base_tier` NULL. Both are reported with row numbers, as warnings.
 - Retiring an entry clears its `base_tier`. Listed fields join the blank-value guard and the dry-run diff, which also prints per-tier counts.
 
-*Rejected:* asking the owner to reshape the workbooks. The seeder is not built yet, so it costs nothing to read the format the owner already maintains.
+_Rejected:_ asking the owner to reshape the workbooks. The seeder is not built yet, so it costs nothing to read the format the owner already maintains.
 
 ### 3. Cost is estimated from a store margin at import time
 
@@ -91,7 +95,8 @@ A cost is shown as estimated while `cost_price = base_list_cost_price` for a pro
 
 Rows without a price never reach the allowance, so `cost_price NOT NULL` always holds.
 
-*Rejected:*
+_Rejected:_
+
 - A fixed global percentage (stores differ).
 - A markup option beside margin (two inputs that mean nearly the same thing confuse more than they help; margin is the pharmacy convention).
 - Making `cost_price` nullable (touches markdown and credit-claim maths everywhere).
@@ -125,7 +130,8 @@ Sync is one `UPDATE ... FROM master_catalogue_entries` over untouched, linked, a
 
 "New prices available" is the count of linked untouched products whose entry `rrp` differs from `base_list_retail_price`.
 
-*Rejected:*
+_Rejected:_
+
 - Auto-overwrite (surprising for the store).
 - A `price_edited` flag (every write path must maintain it, which is the counter failure again).
 
@@ -134,6 +140,7 @@ Sync is one `UPDATE ... FROM master_catalogue_entries` over untouched, linked, a
 `products.locked_over_plan boolean NOT NULL DEFAULT false`. A reconcile function runs in one transaction. It computes `excess = liveProducts - tierLimit`. If `excess <= 0` it clears all locks. Otherwise it locks the `excess` linked products ordered by entry `base_tier DESC, id DESC` (Professional rows first) and clears the rest. Own products are never candidates.
 
 It is called:
+
 - from the tier-change path (the Stripe persistence step that already writes new limits),
 - after any adopt, top-up or sync (a no-op when under limit),
 - lazily when the base-list status endpoint is read, as a safety net for missed webhooks.
@@ -142,7 +149,8 @@ If own products alone exceed the limit, nothing more can be locked. The org stay
 
 Locked products are excluded from product search, barcode lookup used by the add-expiry flow, and the product list. Existing `inventory_items` joins are not filtered, so expiries on locked products stay visible.
 
-*Rejected:*
+_Rejected:_
+
 - Filtering by tier at read time. An owner moving a row between tiers would silently lock or unlock products.
 - Blocking the downgrade.
 
@@ -156,11 +164,12 @@ Concurrency: two simultaneous confirms could create a duplicate department, whic
 
 ### 8. First-run choice lives in the app, not in Clerk signup
 
-The choice appears for an admin whose organization has zero products: "Use the base list" or "Upload my own". The base-list path shows a supplier picker (API, Sigma, CH2), a margin field (default 35%) with a note that costs are estimates, and a summary of what will be imported. The upload path routes to the existing upload page. The same actions stay reachable from the products page.
+The choice appears for an admin whose organization has zero products: "Use the base list" or "Upload my own". The base-list path shows a supplier picker (API, Sigma, CH2), a margin field (default 35%) with a note that costs are estimates, and a summary of what will be imported. The upload path routes to the existing upload page. The chooser lives on the dashboard because the frontend has no products page yet; task 3.4 adds one, and the top-up button and sync banner (4.1, 4.2) live there.
 
 ### 9. Operator workflow stays a CLI
 
 The quarterly flow is:
+
 1. Edit the workbooks.
 2. Run `npm run seed:master-catalogue -- <fos.xlsx> <ethicals.xlsx> --dry-run`.
 3. Read the diff and the warnings.

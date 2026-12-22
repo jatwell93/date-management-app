@@ -22,6 +22,8 @@
       "@shared/supplier-policy": ["../shared/domain/supplier-policy.ts"],
       "@shared/catalogue-review": ["../shared/domain/catalogue-review.ts"],
       "@shared/roles": ["../shared/domain/roles.ts"],
+      "@shared/base-list": ["../shared/domain/base-list.ts"],
+      "@shared/store-area-templates": ["../shared/domain/store-area-templates.ts"],
       "@shared/subscription-types": ["../shared/types/subscription.ts"],
       "@/*": ["./src/*"]
     }
@@ -34,6 +36,8 @@
     "../shared/domain/supplier-policy.ts",
     "../shared/domain/catalogue-review.ts",
     "../shared/domain/roles.ts",
+    "../shared/domain/base-list.ts",
+    "../shared/domain/store-area-templates.ts",
     "../shared/types/subscription.ts"
   ]
 }

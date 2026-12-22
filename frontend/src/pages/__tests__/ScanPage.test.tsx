@@ -4,12 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { ScanPage } from '../ScanPage';
 import { HandheldProvider } from '../../contexts/HandheldContext';
 import { SyncStrategy } from '../../config/handheld';
-import { apiService } from '../../lib/api.service';
+import { apiService, ApiError } from '../../lib/api.service';
+import { MemoryRouter } from 'react-router-dom';
 import { offlineStorage } from '../../lib/offline-storage';
 import { DEFAULT_MARKDOWN_MATRIX_SET } from '@shared/markdown';
 
 // Mock dependencies
-vi.mock('../../lib/api.service');
+// ApiError stays real: the page tells failures apart by it.
+vi.mock('../../lib/api.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api.service')>()),
+  apiService: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
+}));
 vi.mock('../../lib/offline-storage');
 
 const mockGetToken = vi.fn();
@@ -447,6 +452,55 @@ describe('ScanPage Integration', () => {
     expect(
       screen.getByText(/Create a product record before adding expiry stock/i),
     ).toBeInTheDocument();
+  });
+
+  const apiError = (status: number, message: string, code?: string) =>
+    new ApiError(message, status, code);
+
+  const scanWithLookups = async (lookup: (url: string) => Promise<unknown>) => {
+    (apiService.get as jest.Mock).mockImplementation((url) => {
+      if (url === '/store-areas') return Promise.resolve(mockStoreAreas);
+      return lookup(url);
+    });
+    render(
+      <MemoryRouter>
+        <HandheldProvider>
+          <ScanPage token={mockToken} />
+        </HandheldProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByTestId('mock-scanner');
+    userEvent.click(screen.getByTestId('trigger-scan'));
+  };
+
+  it('says a frozen product is unavailable on the plan and offers an upgrade', async () => {
+    await scanWithLookups(() =>
+      Promise.reject(
+        apiError(402, 'This product is unavailable on your current plan.', 'PRODUCT_OVER_PLAN'),
+      ),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable on your current plan');
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/upgrade');
+  });
+
+  it('still says Product not found, with no upgrade link, for an unknown code', async () => {
+    await scanWithLookups(() => Promise.reject(apiError(404, 'Product not found')));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Product not found');
+    expect(screen.queryByRole('link', { name: 'View plans' })).not.toBeInTheDocument();
+  });
+
+  it('tries the other lookup when the first answers 404', async () => {
+    await scanWithLookups((url) => {
+      if (url.includes('/products/by-barcode/')) {
+        return Promise.reject(apiError(404, 'Product not found'));
+      }
+      if (url.includes('/products/by-sku/')) return Promise.resolve(mockProductSKU);
+      return Promise.resolve([]);
+    });
+
+    expect(await screen.findByText('Test Product SKU')).toBeInTheDocument();
   });
 
   it('creates a scanned product using the camelCase cost price contract', async () => {
