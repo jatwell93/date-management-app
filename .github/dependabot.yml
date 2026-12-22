@@ -74,6 +74,18 @@ updates:
       default-days: 7
     open-pull-requests-limit: 5
     versioning-strategy: increase
+    # Vitest 5 is blocked upstream: @cloudflare/vitest-pool-workers (latest 0.23.0) peers on
+    # vitest ^4.1, so the vitest, @vitest/coverage-v8 and @vitest/coverage-istanbul 5.x PRs
+    # cannot install together. Majors only: 4.x minor/patch and its security fixes still arrive.
+    # `ignore` also applies to security updates, so if an advisory is ever fixed only in 5.x,
+    # `npm audit` in /workers is the signal. Drop this rule when pool-workers peers vitest 5.
+    ignore:
+      - dependency-name: vitest
+        update-types:
+          - version-update:semver-major
+      - dependency-name: "@vitest/*"
+        update-types:
+          - version-update:semver-major
     groups:
       production-minor-patch:
         dependency-type: production
