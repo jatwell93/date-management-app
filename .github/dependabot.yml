@@ -83,7 +83,7 @@ updates:
       - dependency-name: vitest
         update-types:
           - version-update:semver-major
-      - dependency-name: "@vitest/*"
+      - dependency-name: '@vitest/*'
         update-types:
           - version-update:semver-major
     groups:
