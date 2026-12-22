@@ -141,3 +141,7 @@ pitr-drill-evidence-*.txt
 
 # Local agent scratch output (never committed)
 .tmp-agent-scratch/
+
+# Generated test and tool output; holds machine-specific paths
+frontend/jest-results*.json
+openspec_apply.json

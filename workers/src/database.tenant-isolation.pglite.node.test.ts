@@ -129,6 +129,22 @@ describe('Workers cross-tenant read isolation (real SQL)', () => {
       expect(products[0].id).toBe(ownProductId);
     });
 
+    it('findProducts returns the imported base-list cost, scoped to the caller', async () => {
+      await sql`UPDATE products SET base_list_cost_price = 6.5 WHERE id = ${ownProductId}`;
+      await sql`UPDATE products SET base_list_cost_price = 77 WHERE id = ${foreignProductId}`;
+
+      const all = await makeDb().findProducts(ORG, {});
+      const searched = await makeDb().findProducts(ORG, { search: 'Product' });
+
+      expect(all.map((p) => Number(p.baseListCostPrice))).toEqual([6.5]);
+      expect(searched.map((p) => Number(p.baseListCostPrice))).toEqual([6.5]);
+    });
+
+    it('findProducts reports a null base-list cost for the store own products', async () => {
+      const products = await makeDb().findProducts(ORG, {});
+      expect(products[0].baseListCostPrice).toBeNull();
+    });
+
     it('findProducts returns nothing for an organization with no products', async () => {
       const products = await makeDb().findProducts('org-with-nothing', {});
       expect(products).toEqual([]);

@@ -1290,7 +1290,7 @@ Let me check what these failures actually test:
 
 **Failure Breakdown:**
 
-#### a) [StorageQuotaWarning.test.tsx](cci:7://file:///c:/Users/josha/date-management-app/frontend/src/components/__tests__/StorageQuotaWarning.test.tsx:0:0-0:0) - **LOW VALUE**
+#### a) [StorageQuotaWarning.test.tsx](cci:7://file:///c:/Users/USER/date-management-app/frontend/src/components/__tests__/StorageQuotaWarning.test.tsx:0:0-0:0) - **LOW VALUE**
 
 ```
 Unable to find element with text: /Storage Quota Warning/i
@@ -1300,7 +1300,7 @@ Unable to find element with text: /Storage Quota Warning/i
 - **Production Impact:** ⚠️ **LOW** - Storage quota warnings are non-critical UI
 - **Fix Effort:** Medium (mock setup issue)
 
-#### b) [StorageQuotaWarning.smoke.test.tsx](cci:7://file:///c:/Users/josha/date-management-app/frontend/src/components/__tests__/StorageQuotaWarning.smoke.test.tsx:0:0-0:0) - **LOW VALUE**
+#### b) [StorageQuotaWarning.smoke.test.tsx](cci:7://file:///c:/Users/USER/date-management-app/frontend/src/components/__tests__/StorageQuotaWarning.smoke.test.tsx:0:0-0:0) - **LOW VALUE**
 
 ```
 Expected render time: < 100ms
@@ -1311,7 +1311,7 @@ Received: 102.6ms
 - **Production Impact:** ❌ **ZERO** - 102ms is still fast
 - **Fix Effort:** Trivial (increase threshold to 150ms)
 
-#### c) [useHardwareScan.test.ts](cci:7://file:///c:/Users/josha/date-management-app/frontend/src/hooks/__tests__/useHardwareScan.test.ts:0:0-0:0) - **⚠️ MEDIUM VALUE**
+#### c) [useHardwareScan.test.ts](cci:7://file:///c:/Users/USER/date-management-app/frontend/src/hooks/__tests__/useHardwareScan.test.ts:0:0-0:0) - **⚠️ MEDIUM VALUE**
 
 ```
 Expected: "12345678"
@@ -1323,7 +1323,7 @@ Received: "2345678"
 - **Risk:** First keystroke might be dropped in production
 - **Fix Effort:** Medium (timing/debounce logic)
 
-#### d) [UsageReportPage.test.tsx](cci:7://file:///c:/Users/josha/date-management-app/frontend/src/tests/UsageReportPage.test.tsx:0:0-0:0) - **LOW VALUE**
+#### d) [UsageReportPage.test.tsx](cci:7://file:///c:/Users/USER/date-management-app/frontend/src/tests/UsageReportPage.test.tsx:0:0-0:0) - **LOW VALUE**
 
 ```
 Exceeded timeout of 5000ms
@@ -1333,7 +1333,7 @@ Exceeded timeout of 5000ms
 - **Production Impact:** ❌ **ZERO** - Reports page works (E2E passed)
 - **Fix Effort:** Low (increase timeout)
 
-#### e) [ScanPage.test.tsx](cci:7://file:///c:/Users/josha/date-management-app/frontend/src/pages/__tests__/ScanPage.test.tsx:0:0-0:0) - **LOW VALUE**
+#### e) [ScanPage.test.tsx](cci:7://file:///c:/Users/USER/date-management-app/frontend/src/pages/__tests__/ScanPage.test.tsx:0:0-0:0) - **LOW VALUE**
 
 ```
 Exceeded timeout of 5000ms

@@ -3,7 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MarkdownCalculator } from '../components/MarkdownCalculator';
-import { apiService } from '../lib/api.service';
+import { MemoryRouter } from 'react-router-dom';
+import { apiService, ApiError } from '../lib/api.service';
 import '@testing-library/jest-dom';
 import { DEFAULT_MARKDOWN_MATRIX_SET } from '@shared/markdown';
 import { SCAN_LOOKUP_TIMEOUT_MS } from '../hooks/useLatestScanLookup';
@@ -46,7 +47,9 @@ vi.mock('../components/Scanner', () => ({
   },
 }));
 
-vi.mock('../lib/api.service', () => ({
+// ApiError stays real: the calculator tells failures apart by it.
+vi.mock('../lib/api.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/api.service')>()),
   apiService: {
     get: vi.fn(),
   },
@@ -285,6 +288,46 @@ describe('MarkdownCalculator', () => {
         expect.any(AbortSignal),
       );
     });
+  });
+
+  const scanWith = async (lookup: (path: string) => unknown) => {
+    mockedApiGet.mockImplementation((path: string) =>
+      path === '/markdown-config' ? Promise.resolve(markdownConfigResponse) : lookup(path),
+    );
+    render(
+      <MemoryRouter>
+        <MarkdownCalculator token={mockToken} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Scan test product/i }));
+  };
+
+  it('says a frozen product is unavailable on the plan and offers an upgrade', async () => {
+    await scanWith(() =>
+      Promise.reject(
+        new ApiError('This product is unavailable on your current plan.', 402, 'PRODUCT_OVER_PLAN'),
+      ),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('unavailable on your current plan');
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/upgrade');
+  });
+
+  it('says no product matched, with no upgrade link, when both lookups answer 404', async () => {
+    await scanWith(() => Promise.reject(new ApiError('Product not found', 404)));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No product matched');
+    expect(screen.queryByRole('link', { name: 'View plans' })).not.toBeInTheDocument();
+  });
+
+  it('tries the other lookup when the first answers 404', async () => {
+    await scanWith((path) =>
+      path.startsWith('/products/by-sku/')
+        ? Promise.reject(new ApiError('Product not found', 404))
+        : Promise.resolve({ id: 9, name: 'Found By Barcode', costPrice: 4, barcode: 'X' }),
+    );
+
+    expect(await screen.findByText('Found By Barcode')).toBeInTheDocument();
   });
 
   it('lets the user enter cost manually when the catalog product has no cost price', async () => {

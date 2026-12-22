@@ -32,6 +32,7 @@ const emptyState = {
   marginPct: null,
   adoptedAt: null,
   productCount: 0,
+  priceUpdatesAvailable: 0,
   availableBySupplier: { API: 0, SIGMA: 0, CH2: 0 },
 };
 
@@ -43,6 +44,7 @@ function database(
   const { role = 'admin', tier = 'free' } = options;
   return {
     getBaseListState: vi.fn().mockResolvedValue(emptyState),
+    reconcileBaseListLocks: vi.fn().mockResolvedValue({ excess: 0, locked: 0 }),
     ...methods,
     sql: vi.fn((strings: TemplateStringsArray) => {
       const text = strings.join('');
@@ -235,6 +237,214 @@ describe('POST /api/base-list/adopt', () => {
     });
 
     expect(response?.status).toBe(500);
+  });
+});
+
+describe('POST /api/base-list/top-up', () => {
+  const recorded = { ...emptyState, supplier: 'CH2', marginPct: 50, productCount: 10 };
+
+  it('uses the recorded supplier and margin and ignores the body', async () => {
+    const adoptBaseList = vi.fn().mockResolvedValue(success);
+    const getBaseListState = vi.fn().mockResolvedValue(recorded);
+
+    const response = await send(
+      'POST',
+      '/api/base-list/top-up',
+      database({ adoptBaseList, getBaseListState }, { tier: 'starter' }),
+      { supplier: 'API', marginPct: 10 },
+    );
+
+    expect(response?.status).toBe(200);
+    expect(adoptBaseList).toHaveBeenCalledWith('org_123', {
+      supplier: 'CH2',
+      marginPct: 50,
+      tierLevel: 2,
+      room: 4990,
+    });
+  });
+
+  it('takes the supplier and margin from the body when none is recorded', async () => {
+    const adoptBaseList = vi.fn().mockResolvedValue(success);
+
+    await send('POST', '/api/base-list/top-up', database({ adoptBaseList }), {
+      supplier: 'sigma',
+      marginPct: 40,
+    });
+
+    expect(adoptBaseList).toHaveBeenCalledWith(
+      'org_123',
+      expect.objectContaining({ supplier: 'SIGMA', marginPct: 40 }),
+    );
+  });
+
+  it('asks for a supplier when none is recorded or sent', async () => {
+    const adoptBaseList = vi.fn();
+
+    const response = await send('POST', '/api/base-list/top-up', database({ adoptBaseList }), {});
+
+    expect(response?.status).toBe(400);
+    expect(adoptBaseList).not.toHaveBeenCalled();
+  });
+
+  it('refuses while the store holds more than its plan allows', async () => {
+    const adoptBaseList = vi.fn();
+    const getBaseListState = vi.fn().mockResolvedValue({ ...recorded, productCount: 501 });
+
+    const response = await send(
+      'POST',
+      '/api/base-list/top-up',
+      database({ adoptBaseList, getBaseListState }),
+      {},
+    );
+
+    expect(response?.status).toBe(402);
+    expect(adoptBaseList).not.toHaveBeenCalled();
+  });
+
+  it('refuses a team member without touching data', async () => {
+    const adoptBaseList = vi.fn();
+    const getBaseListState = vi.fn();
+
+    const response = await send(
+      'POST',
+      '/api/base-list/top-up',
+      database({ adoptBaseList, getBaseListState }, { role: 'team_member' }),
+      {},
+    );
+
+    expect(response?.status).toBe(403);
+    expect(adoptBaseList).not.toHaveBeenCalled();
+    expect(getBaseListState).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/base-list/sync', () => {
+  const synced = { marginPct: 35, updated: 2, skippedEdited: 1, retired: 0 };
+
+  it('syncs the session organization with the recorded margin when the body is empty', async () => {
+    const syncBaseList = vi.fn().mockResolvedValue(synced);
+
+    const response = await send('POST', '/api/base-list/sync', database({ syncBaseList }));
+
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual(synced);
+    expect(syncBaseList).toHaveBeenCalledWith('org_123', null);
+  });
+
+  it('passes a new margin through and ignores an organization in the payload', async () => {
+    const syncBaseList = vi.fn().mockResolvedValue({ ...synced, marginPct: 30 });
+
+    await send('POST', '/api/base-list/sync', database({ syncBaseList }), {
+      marginPct: 30,
+      organizationId: 'org_evil',
+    });
+
+    expect(syncBaseList).toHaveBeenCalledWith('org_123', 30);
+  });
+
+  it.each([[91], [-1], [12.5], ['30']])('rejects margin %s', async (marginPct) => {
+    const syncBaseList = vi.fn();
+
+    const response = await send('POST', '/api/base-list/sync', database({ syncBaseList }), {
+      marginPct,
+    });
+
+    expect(response?.status).toBe(400);
+    expect(syncBaseList).not.toHaveBeenCalled();
+  });
+
+  it('refuses with 402 while the store is over plan', async () => {
+    const syncBaseList = vi.fn();
+    const getBaseListState = vi.fn().mockResolvedValue({ ...emptyState, productCount: 501 });
+
+    const response = await send(
+      'POST',
+      '/api/base-list/sync',
+      database({ syncBaseList, getBaseListState }),
+      {},
+    );
+
+    expect(response?.status).toBe(402);
+    expect(syncBaseList).not.toHaveBeenCalled();
+  });
+
+  it('refuses a team member without touching data', async () => {
+    const syncBaseList = vi.fn();
+
+    const response = await send(
+      'POST',
+      '/api/base-list/sync',
+      database({ syncBaseList }, { role: 'team_member' }),
+      {},
+    );
+
+    expect(response?.status).toBe(403);
+    expect(syncBaseList).not.toHaveBeenCalled();
+  });
+
+  it('returns 500 when the sync fails', async () => {
+    const syncBaseList = vi.fn().mockRejectedValue(new Error('boom'));
+
+    const response = await send('POST', '/api/base-list/sync', database({ syncBaseList }), {});
+
+    expect(response?.status).toBe(500);
+  });
+});
+
+describe('lock reconcile calls', () => {
+  it('reconciles with the tier limit after adopt, top-up and sync', async () => {
+    const reconcileBaseListLocks = vi.fn().mockResolvedValue({ excess: 0, locked: 0 });
+    const adoptBaseList = vi.fn().mockResolvedValue(success);
+    const syncBaseList = vi.fn().mockResolvedValue({
+      marginPct: 35,
+      updated: 0,
+      skippedEdited: 0,
+      retired: 0,
+    });
+    const db = database({ reconcileBaseListLocks, adoptBaseList, syncBaseList });
+
+    await send('POST', '/api/base-list/adopt', db, { supplier: 'API' });
+    await send('POST', '/api/base-list/top-up', db, { supplier: 'API' });
+    await send('POST', '/api/base-list/sync', db, {});
+
+    expect(reconcileBaseListLocks).toHaveBeenCalledTimes(3);
+    expect(reconcileBaseListLocks).toHaveBeenCalledWith('org_123', 500);
+  });
+
+  it('reconciles before reading the status, so a missed webhook is repaired', async () => {
+    const order: string[] = [];
+    const reconcileBaseListLocks = vi.fn(async () => {
+      order.push('reconcile');
+      return { excess: 0, locked: 0 };
+    });
+    const getBaseListState = vi.fn(async () => {
+      order.push('state');
+      return emptyState;
+    });
+
+    await send(
+      'GET',
+      '/api/base-list/status',
+      database({ reconcileBaseListLocks, getBaseListState }, { tier: 'starter' }),
+    );
+
+    expect(order).toEqual(['reconcile', 'state']);
+    expect(reconcileBaseListLocks).toHaveBeenCalledWith('org_123', 5000);
+  });
+
+  it('still serves the status when the safety-net reconcile fails', async () => {
+    const reconcileBaseListLocks = vi.fn().mockRejectedValue(new Error('db down'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await send(
+      'GET',
+      '/api/base-list/status',
+      database({ reconcileBaseListLocks }),
+    );
+
+    expect(response?.status).toBe(200);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 });
 

@@ -30,4 +30,4 @@ The pharmacy PDT integration requires specialized UI components optimized for ha
 - **Styling**: New CSS classes for handheld optimization (48px touch targets, full-screen layouts)
 - **Device Detection**: Enhanced use of existing `useHandheldDetection` hook for UI rendering decisions
 - **Testing**: New component tests for handheld-specific components and conditional rendering</content>
-  <parameter name="filePath">c:\Users\josha\date-management-app\openspec\changes\handheld-ui-components\proposal.md
+  <parameter name="filePath">c:\Users\USER\date-management-app\openspec\changes\handheld-ui-components\proposal.md

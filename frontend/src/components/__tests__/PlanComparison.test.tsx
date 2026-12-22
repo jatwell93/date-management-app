@@ -137,6 +137,16 @@ describe('PlanComparison', () => {
     expect(onSelectPlan).not.toHaveBeenCalled();
   });
 
+  it('offers Starter and Professional alike to a Free store', () => {
+    render(<PlanComparison currentTier="free" onSelectPlan={onSelectPlan} />);
+
+    for (const tier of ['starter', 'professional']) {
+      const card = screen.getByTestId(`tier-card-${tier}`);
+      expect(card).not.toHaveClass('bg-semantic-surface-2');
+      expect(within(card).getByRole('button')).toHaveClass('bg-semantic-primary');
+    }
+  });
+
   it('shows a Processing state for the busy tier', () => {
     render(
       <PlanComparison currentTier="free" onSelectPlan={onSelectPlan} busyTier="professional" />,

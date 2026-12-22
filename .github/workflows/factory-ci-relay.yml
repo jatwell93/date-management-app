@@ -28,4 +28,4 @@ permissions:
 
 jobs:
   relay:
-    uses: jatwell93/software-factory/.github/workflows/factory-ci-relay.yml@442721a8a9770b6d7db8f4692f630d6813440bf7
+    uses: jatwell93/software-factory/.github/workflows/factory-ci-relay.yml@a6635112df18c1b3fe239fecfbd913e6e42b03cb

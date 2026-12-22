@@ -8,7 +8,7 @@ production branch. Sign-off lives in
 |------|---------------|
 | `drill-run.txt` | Full `scripts/pitr-drill.sh --replace-snapshot` run: readiness + retention JSON, named recovery point, restore + 5 operations `finished/success`, `migrate:verify` PASS, application verification PASS (6/6), RPO/RTO. |
 
-Operator: Josh Atwell (`jatwell93`). Drill run `pre-migration-20260807035216`,
+Operator: `jatwell93`. Drill run `pre-migration-20260807035216`,
 completed 2026-08-07T03:52:40Z.
 
 ## Why this drill was framed as post-adoption

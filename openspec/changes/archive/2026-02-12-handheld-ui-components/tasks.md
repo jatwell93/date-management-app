@@ -202,4 +202,4 @@
 ## Ready for Deployment
 
 The handheld UI component suite is production-ready for deployment to pharmacy PDT devices.</content>
-<parameter name="filePath">c:\Users\josha\date-management-app\openspec\changes\handheld-ui-components\tasks.md
+<parameter name="filePath">c:\Users\USER\date-management-app\openspec\changes\handheld-ui-components\tasks.md

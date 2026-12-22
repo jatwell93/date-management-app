@@ -49,6 +49,59 @@ describe('TrialBanner', () => {
     vi.restoreAllMocks();
   });
 
+  const paid = (subscription: object) => ({
+    isInTrial: false,
+    isTrialExpired: false,
+    subscription: { ...trialStatus.subscription, daysRemaining: null, ...subscription },
+    tierLimits: trialStatus.tierLimits,
+  });
+
+  const renderWith = (body: object) => {
+    vi.mocked(global.fetch).mockResolvedValue({ ok: true, json: async () => body } as Response);
+    render(
+      <BrowserRouter>
+        <TrialBanner token="test-token" />
+      </BrowserRouter>,
+    );
+  };
+
+  it('shows Free, not an active plan, after an immediate cancellation', async () => {
+    renderWith(paid({ status: 'CANCELED', tierLevel: 'starter', effectiveTierLevel: 'free' }));
+
+    expect(await screen.findByText("You're on the Free plan")).toBeInTheDocument();
+    expect(screen.queryByText(/active subscription/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the paid plan while a cancellation waits for the period end', async () => {
+    renderWith(paid({ status: 'CANCELED', tierLevel: 'starter', effectiveTierLevel: 'starter' }));
+
+    expect(await screen.findByText(/active subscription: Starter/i)).toHaveTextContent(
+      'A$39/month',
+    );
+  });
+
+  it('prices the plan by its own tier and billing cycle', async () => {
+    renderWith(
+      paid({
+        status: 'ACTIVE',
+        tierLevel: 'professional',
+        effectiveTierLevel: 'professional',
+        billingCycle: 'annual',
+      }),
+    );
+
+    expect(await screen.findByText(/active subscription: Professional/i)).toHaveTextContent(
+      'A$82.50/month',
+    );
+  });
+
+  it('still renders for a tier name it does not know, without a price', async () => {
+    renderWith(paid({ status: 'ACTIVE', tierLevel: 'legacy', effectiveTierLevel: 'legacy' }));
+
+    const banner = await screen.findByText(/active subscription: legacy/i);
+    expect(banner).not.toHaveTextContent('A$');
+  });
+
   it('lets users dismiss the trial CTA for the current page session', async () => {
     render(
       <BrowserRouter>

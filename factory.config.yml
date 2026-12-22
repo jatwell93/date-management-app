@@ -57,7 +57,8 @@ ci_workflows:
 
 runner:
   node_version: '22'
-  install: npm ci
+  # frontend/ and workers/ are not workspaces: each has its own lockfile.
+  install: npm ci && npm ci --prefix frontend && npm ci --prefix workers
 
 spend_cap_usd: 20
 max_turns: 200

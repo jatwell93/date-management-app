@@ -96,7 +96,7 @@ describe('GET /api/products', () => {
       offset: 10,
     });
     expect(findProducts).toHaveBeenCalledWith('org_123', { search: 'tom', limit: 5, offset: 10 });
-    expect(countProducts).toHaveBeenCalledWith('org_123', 'tom');
+    expect(countProducts).toHaveBeenCalledWith('org_123', 'tom', true);
   });
 
   it('defaults to the first 100 products when no paging is given', async () => {
@@ -129,7 +129,7 @@ describe.each([
 
     expect(response?.status).toBe(200);
     expect(await response?.json()).toEqual(product);
-    expect(lookup).toHaveBeenCalledWith('org_123', decodedKey);
+    expect(lookup).toHaveBeenCalledWith('org_123', decodedKey, undefined);
   });
 
   it('answers 404 when the caller organization has no such product', async () => {
@@ -143,6 +143,26 @@ describe.each([
 
     expect(response?.status).toBe(404);
     expect(await response?.json()).toMatchObject({ error: 'Product not found' });
+  });
+
+  it('says a product frozen by the plan is unavailable, not missing', async () => {
+    const lookup = vi.fn(async (_org: string, _key: string, options?: object) =>
+      options ? product : null,
+    );
+
+    const response = await send(
+      'GET',
+      `/api/products/${segment}/frozen`,
+      database({ [method]: lookup }),
+    );
+
+    expect(response?.status).toBe(402);
+    const body = await response?.json();
+    expect(body).toEqual({
+      error: 'This product is unavailable on your current plan.',
+      code: 'PRODUCT_OVER_PLAN',
+    });
+    expect(lookup).toHaveBeenLastCalledWith('org_123', 'frozen', { includeLocked: true });
   });
 });
 
