@@ -20,10 +20,12 @@ vi.mock('../lib/api.service', () => ({
   },
 }));
 
+const NO_ROLE: string | null = null;
+
 function renderDashboard(token: string | null) {
   return render(
     <BrowserRouter>
-      <DashboardPage token={token} />
+      <DashboardPage token={token} role={NO_ROLE} />
     </BrowserRouter>,
   );
 }
@@ -224,7 +226,10 @@ describe('DashboardPage', () => {
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <Routes>
-          <Route path="/dashboard" element={<DashboardPage token="test-session-value" />} />
+          <Route
+            path="/dashboard"
+            element={<DashboardPage token="test-session-value" role={NO_ROLE} />}
+          />
           <Route path="/detailed-expiry-report" element={<p>Expiry report route</p>} />
         </Routes>
       </MemoryRouter>,
@@ -256,7 +261,7 @@ describe('DashboardPage', () => {
     await waitFor(() => expect(apiService.get).toHaveBeenCalledTimes(1));
     rerender(
       <BrowserRouter>
-        <DashboardPage token="second-token" />
+        <DashboardPage token="second-token" role={NO_ROLE} />
       </BrowserRouter>,
     );
     expect(await screen.findByText('222')).toBeInTheDocument();

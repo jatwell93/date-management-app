@@ -113,11 +113,19 @@ import {
 } from '../../shared/domain/product-validation';
 import { ORG_AUDIT_EVENT_TYPES } from '../../shared/domain/org-audit';
 import {
+  DEFAULT_BASE_LIST_MARGIN_PCT,
   baseListTierLevel,
   parseAdoptBaseListBody,
+  parseSyncBaseListBody,
+  PRODUCT_OVER_PLAN_CODE,
+  PRODUCT_OVER_PLAN_MESSAGE,
   type AdoptBaseListResult,
   type BaseListStatus,
+  type ParseAdoptResult,
+  type SyncBaseListResult,
 } from '../../shared/domain/base-list';
+import { parseDepartmentNamesBody } from '../../shared/domain/store-area-templates';
+import type { BaseListState } from './base-list-database';
 import { OPEN_CLAIM_STATUSES, SETTLED_CLAIM_STATUSES } from '../../shared/domain/credit-claim';
 import type { ClaimLineInput, ClaimOutcome } from './credit-claim-database';
 import {
@@ -347,6 +355,8 @@ export const MINIMAL_API_ROUTES: MinimalApiRoute[] = [
   ['PUT', RE_PRODUCT_ID, handleUpdateProduct, 'path'],
   ['DELETE', RE_PRODUCT_ID, handleDeleteProduct, 'path'],
   ['POST', '/api/base-list/adopt', handleAdoptBaseList],
+  ['POST', '/api/base-list/top-up', handleTopUpBaseList],
+  ['POST', '/api/base-list/sync', handleSyncBaseList],
   ['GET', '/api/base-list/status', handleGetBaseListStatus],
   ['GET', '/api/inventory-items', handleGetInventory],
   ['POST', '/api/inventory-items', handleCreateInventoryItem],
@@ -366,6 +376,8 @@ export const MINIMAL_API_ROUTES: MinimalApiRoute[] = [
   ['POST', RE_STORE_AREA_CHECK_CYCLE_COMPLETE, handleCompleteCheckCycle, 'path'],
   ['POST', '/api/store-areas/bay-checks', handleRecordBayCheck],
   ['GET', '/api/store-areas/floor-progress', handleGetFloorProgress],
+  ['GET', '/api/store-areas/department-templates', handleGetDepartmentTemplates],
+  ['POST', '/api/store-areas/from-templates', handleCreateDepartmentsFromTemplates],
   ['GET', RE_STORE_AREA_ID, handleGetStoreAreaById, 'path'],
   ['PUT', RE_STORE_AREA_ID, handleUpdateStoreArea, 'path'],
   ['DELETE', RE_STORE_AREA_ID, handleDeleteStoreArea, 'path'],
@@ -799,6 +811,7 @@ import {
   type Supplier,
   type SupplierWriteData,
   type UsageCounts,
+  type Product,
 } from './database';
 import { isReferentialError } from './tenant-references';
 import { SignJWT, jwtVerify } from 'jose';
@@ -1132,7 +1145,7 @@ async function handleGetProducts(request: Request, db: Database, env: Env): Prom
 
   const [products, total] = await Promise.all([
     db.findProducts(auth.organizationId, { search, limit, offset }),
-    db.countProducts(auth.organizationId, search),
+    db.countProducts(auth.organizationId, search, true),
   ]);
 
   return jsonResponse({ products, total, limit, offset }, 200, env);
@@ -2744,6 +2757,27 @@ async function handleRecordCreditClaimOutcome(
 }
 
 /**
+ * The answer to a scan lookup, given a lookup already scoped to the caller's
+ * organization. A product frozen by the plan limit is reported as such (402),
+ * so it does not read as a code that matches nothing.
+ */
+async function scanLookupResponse(
+  find: (options?: { includeLocked: boolean }) => Promise<Product | null>,
+  env: Env,
+): Promise<Response> {
+  const product = await find();
+  if (product) return jsonResponse(product, 200, env);
+  if (await find({ includeLocked: true })) {
+    return jsonResponse(
+      { error: PRODUCT_OVER_PLAN_MESSAGE, code: PRODUCT_OVER_PLAN_CODE },
+      402,
+      env,
+    );
+  }
+  return errorResponse('Product not found', 404, env);
+}
+
+/**
  * GET /api/products/by-barcode/:barcode
  */
 async function handleGetProductByBarcode(
@@ -2761,11 +2795,10 @@ async function handleGetProductByBarcode(
   }
 
   const barcode = decodeURIComponent(match[1]);
-  const product = await db.findProductByBarcode(auth.organizationId, barcode);
-  if (!product) {
-    return errorResponse('Product not found', 404, env);
-  }
-  return jsonResponse(product, 200, env);
+  return scanLookupResponse(
+    (options) => db.findProductByBarcode(auth.organizationId, barcode, options),
+    env,
+  );
 }
 
 /**
@@ -2786,11 +2819,10 @@ async function handleGetProductBySku(
   }
 
   const sku = decodeURIComponent(match[1]);
-  const product = await db.findProductBySku(auth.organizationId, sku);
-  if (!product) {
-    return errorResponse('Product not found', 404, env);
-  }
-  return jsonResponse(product, 200, env);
+  return scanLookupResponse(
+    (options) => db.findProductBySku(auth.organizationId, sku, options),
+    env,
+  );
 }
 
 /**
@@ -2967,6 +2999,13 @@ async function handleGetBaseListStatus(
   const tier = await getOrganizationLaunchTier(auth.organizationId, db);
   const tierLevel = baseListTierLevel(tier);
   const skuLimit = resolveMaxSkus(tier, env);
+  // Safety net for a missed tier-change webhook: bring the locks in line first.
+  // Best-effort: a reconcile failure must not turn the status read into a 5xx.
+  try {
+    await db.reconcileBaseListLocks(auth.organizationId, skuLimit);
+  } catch (error) {
+    console.error('reconcileBaseListLocks (status) error:', error);
+  }
   const state = await db.getBaseListState(auth.organizationId, tierLevel);
   const status: BaseListStatus = {
     ...state,
@@ -3014,17 +3053,102 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
   if (body instanceof Response) return body;
   const parsed = parseAdoptBaseListBody(body as Record<string, unknown>);
   if (!parsed.ok) return errorResponse(parsed.error, 400, env);
-  const { supplier, marginPct } = parsed.value;
+  return runBaseListAdoption(auth.organizationId, db, env, 'adopt', () => parsed);
+}
+
+/**
+ * POST /api/base-list/top-up
+ *
+ * Adds the base-list rows the store's tier now allows, after an upgrade or for a
+ * store that began with its own list. A store with a recorded supplier uses it
+ * and its recorded margin (the body is ignored); a store with none must send
+ * `supplier` (and optionally `marginPct`), which are then recorded.
+ */
+async function handleTopUpBaseList(request: Request, db: Database, env: Env): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  // An empty body is fine: a store with a recorded supplier needs nothing from it.
+  const isEmptyBody = (await request.clone().text()).trim() === '';
+  const body = isEmptyBody ? {} : await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  return runBaseListAdoption(auth.organizationId, db, env, 'top-up', (state) =>
+    state.supplier === null
+      ? parseAdoptBaseListBody(body as Record<string, unknown>)
+      : {
+          ok: true,
+          value: {
+            supplier: state.supplier,
+            marginPct: state.marginPct ?? DEFAULT_BASE_LIST_MARGIN_PCT,
+          },
+        },
+  );
+}
+
+/**
+ * POST /api/base-list/sync
+ *
+ * Applies the owner's refreshed prices to products the store has not edited:
+ * retail follows the new RRP and cost is re-estimated at the organization's
+ * margin. An optional `marginPct` updates the recorded margin first. Refused for
+ * a team member and while over plan. Only `marginPct` is read from the body.
+ */
+async function handleSyncBaseList(request: Request, db: Database, env: Env): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  // An empty body is fine: the recorded margin is used.
+  const isEmptyBody = (await request.clone().text()).trim() === '';
+  const body = isEmptyBody ? {} : await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  const parsed = parseSyncBaseListBody(body as Record<string, unknown>);
+  if (!parsed.ok) return errorResponse(parsed.error, 400, env);
 
   try {
     const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    const skuLimit = resolveMaxSkus(tier, env);
+    const state = await db.getBaseListState(auth.organizationId, baseListTierLevel(tier));
+    if (state.productCount > skuLimit) return overPlanResponse(skuLimit, env);
+
+    const outcome: SyncBaseListResult = await db.syncBaseList(
+      auth.organizationId,
+      parsed.value.marginPct,
+    );
+    await db.reconcileBaseListLocks(auth.organizationId, skuLimit);
+    return jsonResponse(outcome, 200, env);
+  } catch (error) {
+    console.error('handleSyncBaseList error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
+}
+
+/**
+ * The shared adoption path: read the store's state, let `choose` pick the
+ * supplier and margin from it, refuse (other supplier, over plan) or write.
+ */
+async function runBaseListAdoption(
+  organizationId: string,
+  db: Database,
+  env: Env,
+  route: string,
+  choose: (state: BaseListState) => ParseAdoptResult,
+): Promise<Response> {
+  try {
+    const tier = await getOrganizationLaunchTier(organizationId, db);
     const tierLevel = baseListTierLevel(tier);
     const skuLimit = resolveMaxSkus(tier, env);
-    const state = await db.getBaseListState(auth.organizationId, tierLevel);
+    const state = await db.getBaseListState(organizationId, tierLevel);
+    const chosen = choose(state);
+    if (!chosen.ok) return errorResponse(chosen.error, 400, env);
+    const { supplier, marginPct } = chosen.value;
     const refusal = adoptBaseListRefusal(state, supplier, skuLimit, env);
     if (refusal) return refusal;
 
-    const outcome = await db.adoptBaseList(auth.organizationId, {
+    const outcome = await db.adoptBaseList(organizationId, {
       supplier,
       marginPct,
       tierLevel,
@@ -3033,6 +3157,7 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
     if (outcome.kind === 'SUPPLIER_CONFLICT') {
       return errorResponse('This store already uses a different base-list supplier', 409, env);
     }
+    await db.reconcileBaseListLocks(organizationId, skuLimit);
     const result: AdoptBaseListResult = {
       supplier,
       marginPct,
@@ -3043,7 +3168,7 @@ async function handleAdoptBaseList(request: Request, db: Database, env: Env): Pr
     };
     return jsonResponse(result, 200, env);
   } catch (error) {
-    console.error('handleAdoptBaseList error:', error);
+    console.error(`runBaseListAdoption error (${route}):`, error);
     return errorResponse('Internal server error', 500, env);
   }
 }
@@ -3300,7 +3425,10 @@ async function handleGetInventoryByBarcode(
   }
 
   const barcode = decodeURIComponent(match[1]);
-  const product = await db.findProductByBarcode(auth.organizationId, barcode);
+  // A product locked over plan still resolves here: its existing expiries stay visible.
+  const product = await db.findProductByBarcode(auth.organizationId, barcode, {
+    includeLocked: true,
+  });
   if (!product) {
     return errorResponse('Product not found', 404, env);
   }
@@ -3515,6 +3643,63 @@ async function handleDeleteInventoryItem(
     return errorResponse('Inventory item not found', 404, env);
   }
   return jsonResponse({ message: 'Inventory item deleted successfully' }, 200, env);
+}
+
+/**
+ * GET /api/store-areas/department-templates
+ *
+ * The base list's departments within the session organization's tier, with
+ * entry counts. Admin and manager only.
+ */
+async function handleGetDepartmentTemplates(
+  request: Request,
+  db: Database,
+  env: Env,
+): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  try {
+    const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    const departments = await db.listDepartmentTemplates(baseListTierLevel(tier));
+    return jsonResponse({ departments }, 200, env);
+  } catch (error) {
+    console.error('handleGetDepartmentTemplates error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
+}
+
+/**
+ * POST /api/store-areas/from-templates
+ *
+ * Creates top-level departments from the confirmed checklist. Only `names` is
+ * read from the body; the organization comes from the session. Admin and
+ * manager only.
+ */
+async function handleCreateDepartmentsFromTemplates(
+  request: Request,
+  db: Database,
+  env: Env,
+): Promise<Response> {
+  const auth = await authenticateApiRequest(request, env, db);
+  if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
+
+  const body = await readJsonObject(request, env);
+  if (body instanceof Response) return body;
+  const parsed = parseDepartmentNamesBody(body as Record<string, unknown>);
+  if (!parsed.ok) return errorResponse(parsed.error, 400, env);
+
+  try {
+    const result = await db.createDepartmentsFromTemplates(auth.organizationId, parsed.names);
+    return jsonResponse(result, 200, env);
+  } catch (error) {
+    console.error('handleCreateDepartmentsFromTemplates error:', error);
+    return errorResponse('Internal server error', 500, env);
+  }
 }
 
 /**

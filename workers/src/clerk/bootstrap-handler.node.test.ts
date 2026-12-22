@@ -49,6 +49,7 @@ interface TokenClaims {
   username?: string;
   org_id?: string;
   org_role?: string;
+  o?: { id?: string; rol?: string };
 }
 
 interface BootstrapPayload {
@@ -385,6 +386,31 @@ describe('handleOrganizationBootstrap (real SQL)', () => {
     const trial = await sql`
       SELECT status FROM subscription_tiers WHERE organization_id = ${String(org[0].id)}`;
     expect(trial[0]?.status).toBe('trialing');
+  });
+
+  it('reads the organization and role from a version 2 session token', async () => {
+    await seedOrg('org-v2', 'clerk-org-v2', 'v2');
+    await seedUser('org-v2', 'clerk-v2-boss', 'admin', 'boss@v2.test');
+
+    const response = await handleOrganizationBootstrap(
+      bootstrapRequest(
+        {
+          sub: 'clerk-v2-new',
+          email: 'new@v2.test',
+          username: 'new',
+          o: { id: 'clerk-org-v2', rol: 'admin' },
+        },
+        { clerkOrganizationId: 'clerk-org-v2' },
+      ),
+      ENV,
+    );
+
+    expect(response.status).toBe(201);
+    expect((await response.json()) as BootstrapPayload).toMatchObject({
+      organizationId: 'org-v2',
+      role: 'manager', // a second org admin is stored as manager (#474)
+      isNewOrg: false,
+    });
   });
 
   // Task 3.2 batch 6. Express hydrated a token that carried no email or username claim from

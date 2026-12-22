@@ -150,7 +150,9 @@ describe('GET /api/inventory-items/by-barcode/:barcode', () => {
 
     expect(response?.status).toBe(200);
     await expect(response?.json()).resolves.toEqual([item]);
-    expect(findProductByBarcode).toHaveBeenCalledWith(ORG, 'BAR/1');
+    expect(findProductByBarcode).toHaveBeenCalledWith(ORG, 'BAR/1', {
+      includeLocked: true,
+    });
     expect(findInventoryItemsByProductId).toHaveBeenCalledWith(ORG, 3);
   });
 });

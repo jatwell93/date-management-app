@@ -7,6 +7,7 @@ import { UsageWarning } from '../components/UsageWarning';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { buildApiUrl } from '../lib/api.service';
+import { subscribedTier } from '../lib/planCatalog';
 import type { TierLevel, SubscriptionData, UsageData } from '../types/subscription';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
@@ -432,7 +433,7 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
         isOpen={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
         onSelectPlan={handleSelectPlan}
-        currentTier={subscription?.tierLevel || 'free'}
+        currentTier={subscribedTier(subscription)}
       />
     </section>
   );
