@@ -1,10 +1,10 @@
 # Handover: add-base-sku-list
 
-Updated: 2026-12-17 · main at 647a3b11
+Updated: 2026-12-19 · main at d4b79c92
 
 ## State
 
-Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863), 5.2 (locked products leave lookup, #865), 6.1 (store-area starter set, #866). Task 7.1 is built on branch `feature/factory-add-base-sku-list-7.1` and awaits the owner's merge.
+Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848), 2.1 (seeder, #847), 3.1 (adopt routes, #849), 3.3 (alternate-barcode enrichment, #851), 3.2 (first-run chooser on the dashboard, #859), 3.4 (products page, #860), 4.1 (top-up, #861), 4.2 (price sync, #862), 5.1 (lock reconcile, #863), 5.2 (locked products leave lookup, #865), 6.1 (store-area starter set, #866). 7.1 (owner runbook, #867) is merged and 2.2 (real workbooks) is done.
 
 7.1 adds `docs/base-list-refresh-runbook.md` (edit sheets, scratch dry run, how to read the dry-run JSON, the retirement, blank-value and production-confirmation guards, scratch live run, production live run, checks after) and links it from `docs/base-list-workbook-format.md`. Docs only. It follows `src/operations/seed-master-catalogue-cli.ts` for the flags and environment variables. Not run: the runbook's commands, because the real and sample workbooks are git-ignored and absent here, and there is no scratch database. The owner's rehearsal (7.3) is the test of it.
 
@@ -22,16 +22,16 @@ Done and merged: 1.1 (migration `0021`, #844), 1.2 (applied to production, #848)
 
 ## Next
 
-Only owner tasks are left (2.2, 7.2, 7.3, 7.4). After 7.1 merges, the change is ready to archive once they are ticked.
+Task 2.2 is done: the workbooks pass a scratch dry run with 0 errors and 0 warnings (6,257 entries; Free 493, Starter 4,507, Professional 1,257). Free plus Starter is exactly at the 5,000 cap, so a refresh that adds a Free or Starter row must demote another. The dry run showed nothing to retire. 7.3 (scratch rehearsal) is done, with its run log on the PR that ticks it. It found a sign-up bug with version 2 Clerk tokens (#870), and #871, #872 and #873. The owner accepted its evidence; the webhook was not isolated as the trigger of the lock reconcile, because loading base list status also reconciles. Next is 7.4 (publish the filled real workbooks to production); 7.2 is independent. All are owner tasks, and the change is ready to archive once they are ticked.
 
 ## Open PRs
 
-- Task 7.1 PR: opened with this handover.
+- #870 (Clerk token fix), and the tick of task 7.3 opened with this handover.
 
 ## Waiting on the user
 
-- Merge of the task 7.1 PR.
-- Owner tasks 2.2, 7.2, 7.3, 7.4.
+- Merge of #870 and the task 7.3 tick PR.
+- Owner tasks 7.2, 7.4.
 
 ## Decisions
 

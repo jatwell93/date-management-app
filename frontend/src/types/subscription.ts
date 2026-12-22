@@ -2,7 +2,18 @@ import type { TierLevel } from '@shared/subscription-types';
 
 export type { TierLevel };
 
-export type SubscriptionStatus = 'active' | 'canceled' | 'past_due' | 'trialing';
+/** The API passes the stored Stripe status through, or `expired` when there is no row. */
+export type SubscriptionStatus =
+  | 'active'
+  | 'canceled'
+  | 'cancelled'
+  | 'past_due'
+  | 'trialing'
+  | 'unpaid'
+  | 'paused'
+  | 'incomplete'
+  | 'incomplete_expired'
+  | 'expired';
 
 export type BillingCycle = 'monthly' | 'annual';
 

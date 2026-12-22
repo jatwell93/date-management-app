@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import type { MarkdownCreditContext } from '@shared/markdown-credit-context';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
@@ -87,9 +88,11 @@ interface ScanMessagesProps {
   error: string | null;
   successMessage: string | null;
   errorRef: React.Ref<HTMLDivElement>;
+  /** The error is a plan limit: offer the way out. */
+  offerUpgrade?: boolean;
 }
 
-export function ScanMessages({ error, successMessage, errorRef }: ScanMessagesProps) {
+export function ScanMessages({ error, successMessage, errorRef, offerUpgrade }: ScanMessagesProps) {
   return (
     <>
       {error && (
@@ -99,6 +102,11 @@ export function ScanMessages({ error, successMessage, errorRef }: ScanMessagesPr
           role="alert"
         >
           <span className="block sm:inline">Error: {error}</span>
+          {offerUpgrade && (
+            <Link to="/upgrade" className="ml-0 block font-medium underline sm:ml-2 sm:inline">
+              View plans
+            </Link>
+          )}
         </div>
       )}
       {successMessage && (

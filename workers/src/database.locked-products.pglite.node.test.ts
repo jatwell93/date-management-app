@@ -94,6 +94,12 @@ describe('locked products leave lookup (real SQL)', () => {
     expect((await makeDb().findProductBySku(ORG, 'SKU-OPEN'))?.id).toBe(openId);
   });
 
+  it('sku lookup finds a locked product only for its own organization when asked', async () => {
+    const include = { includeLocked: true };
+    expect((await makeDb().findProductBySku(ORG, 'SKU-LOCKED', include))?.id).toBe(lockedId);
+    expect(await makeDb().findProductBySku('other-org', 'SKU-LOCKED', include)).toBeNull();
+  });
+
   it('the product list leaves locked products out', async () => {
     const list = await makeDb().findProducts(ORG);
     expect(list.map((p) => p.id)).toEqual([openId]);
