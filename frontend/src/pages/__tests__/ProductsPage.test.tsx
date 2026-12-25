@@ -184,5 +184,11 @@ describe('ProductsPage', () => {
       '/products?limit=100&search=a%20%26%20b',
       'fresh-token',
     );
+
+    vi.mocked(apiService.get).mockResolvedValue({ products: [imported], total: 500 });
+    fireEvent.change(screen.getByLabelText('Search products'), { target: { value: '' } });
+
+    expect(await screen.findByText('Panadol 20s')).toBeInTheDocument();
+    expect(apiService.get).toHaveBeenLastCalledWith('/products?limit=100', 'fresh-token');
   });
 });

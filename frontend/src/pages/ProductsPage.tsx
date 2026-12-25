@@ -255,9 +255,13 @@ function RemoveError({ error }: { error: unknown }) {
     <div role="alert" className="w-full text-sm text-semantic-critical">
       <p>{error instanceof Error ? error.message : 'Could not remove the product.'}</p>
       {blocked ? (
-        <p className="flex gap-3 underline">
-          <Link to="/expiry-entries">Expiry entries</Link>
-          <Link to="/expired-items">Expired items</Link>
+        <p className="flex gap-3">
+          <Link to="/expiry-entries" className="underline">
+            Expiry entries
+          </Link>
+          <Link to="/expired-items" className="underline">
+            Expired items
+          </Link>
         </p>
       ) : null}
     </div>
@@ -349,7 +353,11 @@ function ProductSearch({ onSearch }: { onSearch: (text: string) => void }) {
         aria-label="Search products"
         placeholder="Name, barcode or SKU"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          // Emptying the box (including its clear button) returns the full list.
+          if (event.target.value === '') onSearch('');
+        }}
       />
       <Button type="submit" variant="outline">
         Search
