@@ -169,12 +169,19 @@ async function getOrCreateExpiryProduct(
   }
 
   const existing = await db.sql`
-    SELECT id FROM products
+    SELECT id, removed_at IS NOT NULL AS removed FROM products
     WHERE organization_id = ${organizationId} AND sku = ${row.sku}
     LIMIT 1
   `;
   if (existing[0]) {
     const id = Number(existing[0].id);
+    // An imported expiry means the store holds this product again.
+    if (existing[0].removed) {
+      await db.sql`
+        UPDATE products SET removed_at = NULL, updated_at = NOW()
+        WHERE id = ${id} AND organization_id = ${organizationId}
+      `;
+    }
     cache.set(cacheKey, id);
     return id;
   }

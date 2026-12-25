@@ -102,6 +102,7 @@ export async function processCatalogueImportJob(
           SELECT p.sku
           FROM products p
           WHERE p.organization_id = ${job.organizationId}
+            AND p.removed_at IS NULL
             AND NOT EXISTS (
               SELECT 1 FROM input i WHERE i.sku = p.sku OR i.barcode = p.barcode
             )
@@ -356,10 +357,11 @@ async function upsertProductBatch(
              cost_price = c."costPrice",
              -- Preserve existing retail when the upload has no retail value, so a
              -- cost-only re-upload cannot silently wipe retail data (#338).
-             retail_price = COALESCE(c."retailPrice", p.retail_price), updated_at = NOW()
+             retail_price = COALESCE(c."retailPrice", p.retail_price), removed_at = NULL,
+             updated_at = NOW()
       FROM classified c
       WHERE NOT c.conflict AND c.product_id = p.id
-        AND (p.sku IS DISTINCT FROM c.sku OR p.barcode IS DISTINCT FROM c.barcode
+        AND (p.removed_at IS NOT NULL OR p.sku IS DISTINCT FROM c.sku OR p.barcode IS DISTINCT FROM c.barcode
           OR p.name IS DISTINCT FROM c.name OR p.cost_price IS DISTINCT FROM c."costPrice"
           OR p.retail_price IS DISTINCT FROM COALESCE(c."retailPrice", p.retail_price))
       RETURNING p.id

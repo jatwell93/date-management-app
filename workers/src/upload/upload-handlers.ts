@@ -313,6 +313,7 @@ async function upsertProductFromUpload(
           -- Preserve an existing retail price when the upload has no retail value,
           -- so a cost-only re-upload cannot silently wipe retail data (#338).
           retail_price = COALESCE(${row.retailPrice}, retail_price),
+          removed_at = NULL,
           updated_at = NOW()
       WHERE organization_id = ${organizationId}
         AND (sku = ${row.sku} OR barcode = ${row.barcode})

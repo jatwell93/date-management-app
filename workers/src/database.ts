@@ -703,21 +703,10 @@ export interface ExcessProduct {
 }
 
 /**
- * Why this is a three-way outcome rather than a boolean.
- *
- * `inventory_items_product_id_fkey` is `ON DELETE RESTRICT`, so a product
- * referenced by any inventory item cannot be deleted. Express discovered that
- * by letting the constraint fire: `ProductService.deleteProduct` catches only
- * Prisma's P2025 (not-found), so the P2003 fell through to `next(error)` and
- * the customer got a 500 with no indication of what was wrong -- on the exact
- * products `export-excess` had just listed for them, since that export carries
- * an `inventoryCount` column.
- *
- * The blocker is therefore counted explicitly rather than inferred from a
- * raised constraint, which also makes it testable: the pglite harness declares
- * `inventory_items.product_id` with no foreign key at all, so a "refuses when
- * inventory exists" test resting on a raised FK would be green because the
- * harness cannot turn red.
+ * Why this is a three-way outcome rather than a boolean: a product with open
+ * expiry entries is `blocked`, so the route can say how many stand in the way.
+ * Closed entries (sold through or written off) do not block, because removal
+ * archives the product and leaves its history in place.
  */
 export type DeleteProductResult =
   | { outcome: 'deleted' }
@@ -1512,6 +1501,7 @@ export function createWorkersDatabase(env: Env): Database {
           FROM products
           WHERE organization_id = ${organizationId}
             AND NOT locked_over_plan
+            AND removed_at IS NULL
             AND (name ILIKE ${searchPattern}
               OR barcode ILIKE ${searchPattern}
               OR sku ILIKE ${searchPattern})
@@ -1528,6 +1518,7 @@ export function createWorkersDatabase(env: Env): Database {
         FROM products
         WHERE organization_id = ${organizationId}
           AND NOT locked_over_plan
+          AND removed_at IS NULL
         ORDER BY name ASC
         LIMIT ${limit} OFFSET ${offset}
       `) as Product[];
@@ -1539,7 +1530,7 @@ export function createWorkersDatabase(env: Env): Database {
                cost_price as "costPrice", notes,
                created_at as "createdAt", updated_at as "updatedAt"
         FROM products
-        WHERE id = ${id} AND organization_id = ${organizationId}
+        WHERE id = ${id} AND organization_id = ${organizationId} AND removed_at IS NULL
         LIMIT 1
       `;
       return (rows[0] as Product) || null;
@@ -1556,6 +1547,7 @@ export function createWorkersDatabase(env: Env): Database {
         const rows = await sql`
           SELECT COUNT(*)::int as count FROM products
           WHERE organization_id = ${organizationId}
+            AND removed_at IS NULL
             AND (NOT ${visibleOnly} OR NOT locked_over_plan)
             AND (name ILIKE ${searchPattern}
               OR barcode ILIKE ${searchPattern}
@@ -1566,6 +1558,7 @@ export function createWorkersDatabase(env: Env): Database {
       const rows = await sql`
         SELECT COUNT(*)::int as count FROM products
         WHERE organization_id = ${organizationId}
+          AND removed_at IS NULL
           AND (NOT ${visibleOnly} OR NOT locked_over_plan)
       `;
       return rows[0]?.count || 0;
@@ -1665,7 +1658,7 @@ export function createWorkersDatabase(env: Env): Database {
       // them does not double-count an item that is both near-expiry and on the
       // worklist (e.g. a Markdown 3 row expiring within 30 days).
       const [products, inventory, expiring, expiredAction] = await Promise.all([
-        sql`SELECT COUNT(*)::int as count FROM products WHERE organization_id = ${organizationId}`,
+        sql`SELECT COUNT(*)::int as count FROM products WHERE organization_id = ${organizationId} AND removed_at IS NULL`,
         sql`SELECT COUNT(*)::int as count FROM inventory_items WHERE organization_id = ${organizationId}`,
         sql`SELECT COUNT(*)::int as count FROM inventory_items
             WHERE expiry_date IS NOT NULL
@@ -1747,7 +1740,7 @@ export function createWorkersDatabase(env: Env): Database {
       // `countActiveExpiryItems` (backend/src/repositories/subscription.repository.ts:149)
       // so the number shown matches the number enforced against.
       const [skus, users, activeExpiries] = await Promise.all([
-        sql`SELECT COUNT(*)::int as count FROM products WHERE organization_id = ${organizationId}`,
+        sql`SELECT COUNT(*)::int as count FROM products WHERE organization_id = ${organizationId} AND removed_at IS NULL`,
         sql`SELECT COUNT(*)::int as count FROM users WHERE organization_id = ${organizationId} AND deleted_at IS NULL`,
         sql`
           SELECT COUNT(*)::int as count FROM inventory_items
@@ -2245,6 +2238,7 @@ export function createWorkersDatabase(env: Env): Database {
                COUNT(p.id)::int AS "productCount"
         FROM brands b
         LEFT JOIN products p ON p.brand_id = b.id AND p.organization_id = b.organization_id
+          AND p.removed_at IS NULL
         WHERE b.organization_id = ${organizationId}
         GROUP BY b.id
         ORDER BY b.suggested_supplier_name ASC NULLS LAST, b.name ASC, b.id ASC
@@ -2274,6 +2268,7 @@ export function createWorkersDatabase(env: Env): Database {
           FROM products p
           LEFT JOIN brands b ON b.id = p.brand_id AND b.organization_id = p.organization_id
           WHERE p.organization_id = ${organizationId}
+            AND p.removed_at IS NULL
             AND (${state}::text IS NULL
               OR (${state} = 'NEEDS_BRAND' AND p.brand_id IS NULL)
               OR (${state} = 'PENDING_CONFIRMATION' AND b.source = 'REFERENCE')
@@ -2292,6 +2287,7 @@ export function createWorkersDatabase(env: Env): Database {
           FROM products p
           LEFT JOIN brands b ON b.id = p.brand_id AND b.organization_id = p.organization_id
           WHERE p.organization_id = ${organizationId}
+            AND p.removed_at IS NULL
             AND (${state}::text IS NULL
               OR (${state} = 'NEEDS_BRAND' AND p.brand_id IS NULL)
               OR (${state} = 'PENDING_CONFIRMATION' AND b.source = 'REFERENCE')
@@ -2329,6 +2325,7 @@ export function createWorkersDatabase(env: Env): Database {
         FROM products p
         LEFT JOIN brands b ON b.id = p.brand_id AND b.organization_id = p.organization_id
         WHERE p.organization_id = ${organizationId}
+          AND p.removed_at IS NULL
           AND p.id > ${cursor}
           AND (${state}::text IS NULL
             OR (${state} = 'NEEDS_BRAND' AND p.brand_id IS NULL)
@@ -2351,6 +2348,7 @@ export function createWorkersDatabase(env: Env): Database {
         WITH product_target AS (
           SELECT id, barcode FROM products
           WHERE id = ${data.productId} AND organization_id = ${organizationId}
+            AND removed_at IS NULL
         ), valid_supplier AS (
           SELECT id FROM suppliers
           WHERE id = ${data.supplierId}::integer AND organization_id = ${organizationId}
@@ -2429,6 +2427,7 @@ export function createWorkersDatabase(env: Env): Database {
         ), updated AS (
           UPDATE products p SET supplier_id = ${supplierId}::integer, updated_at = NOW()
           WHERE p.id = ${productId} AND p.organization_id = ${organizationId}
+            AND p.removed_at IS NULL
             AND (${supplierId}::integer IS NULL OR EXISTS (SELECT 1 FROM valid_supplier))
           RETURNING p.id, p.barcode, p.brand_id
         ), correction AS (
@@ -2790,6 +2789,7 @@ export function createWorkersDatabase(env: Env): Database {
         LEFT JOIN suppliers bs ON bs.id = b.supplier_id AND bs.organization_id = b.organization_id
         WHERE p.organization_id = ${organizationId} AND p.barcode = ${barcode}
           AND (${includeLocked} OR NOT p.locked_over_plan)
+          AND p.removed_at IS NULL
         LIMIT 1
       `;
       return rows[0] ? mapCreditContextRow<Product>(rows[0] as Record<string, unknown>) : null;
@@ -2819,6 +2819,7 @@ export function createWorkersDatabase(env: Env): Database {
         LEFT JOIN suppliers bs ON bs.id = b.supplier_id AND bs.organization_id = b.organization_id
         WHERE p.organization_id = ${organizationId} AND p.sku = ${sku}
           AND (${includeLocked} OR NOT p.locked_over_plan)
+          AND p.removed_at IS NULL
         LIMIT 1
       `;
       return rows[0] ? mapCreditContextRow<Product>(rows[0] as Record<string, unknown>) : null;
@@ -2856,23 +2857,52 @@ export function createWorkersDatabase(env: Env): Database {
       //
       // Zero rows back means the cap was reached -- the caller turns that into
       // a 402, and cannot confuse it with a failed insert, which throws.
+      // A removed product still holds its barcode and SKU, so creating either
+      // again restores that row (history included) instead of colliding with it.
+      const sku = data.sku ?? data.barcode;
       const rows = await sql`
-        INSERT INTO products (organization_id, barcode, sku, name, cost_price, notes, created_at, updated_at)
-        SELECT
-          ${organizationId},
-          ${data.barcode},
-          ${data.sku ?? data.barcode},
-          ${data.name},
-          ${data.costPrice ?? 0},
-          ${data.notes ?? ''},
-          NOW(),
-          NOW()
-        WHERE (
-          SELECT COUNT(*) FROM products WHERE organization_id = ${organizationId}
-        ) < ${maxSkus}
-        RETURNING id, name, barcode, sku,
-                  cost_price as "costPrice", notes,
-                  created_at as "createdAt", updated_at as "updatedAt"
+        WITH room AS (
+          SELECT 1 AS ok
+          WHERE (
+            SELECT COUNT(*) FROM products
+            WHERE organization_id = ${organizationId} AND removed_at IS NULL
+          ) < ${maxSkus}
+        ), restored AS (
+          UPDATE products
+          SET barcode = ${data.barcode}, sku = ${sku}, name = ${data.name},
+              cost_price = ${data.costPrice ?? 0}, notes = ${data.notes ?? ''},
+              removed_at = NULL, updated_at = NOW()
+          WHERE id = (
+              SELECT id FROM products
+              WHERE organization_id = ${organizationId} AND removed_at IS NOT NULL
+                AND (barcode = ${data.barcode} OR sku = ${sku})
+              ORDER BY (barcode = ${data.barcode}) DESC, id
+              LIMIT 1
+            )
+            AND EXISTS (SELECT 1 FROM room)
+          RETURNING id, name, barcode, sku,
+                    cost_price as "costPrice", notes,
+                    created_at as "createdAt", updated_at as "updatedAt"
+        ), inserted AS (
+          INSERT INTO products (organization_id, barcode, sku, name, cost_price, notes, created_at, updated_at)
+          SELECT
+            ${organizationId},
+            ${data.barcode},
+            ${sku},
+            ${data.name},
+            ${data.costPrice ?? 0},
+            ${data.notes ?? ''},
+            NOW(),
+            NOW()
+          FROM room
+          WHERE NOT EXISTS (SELECT 1 FROM restored)
+          RETURNING id, name, barcode, sku,
+                    cost_price as "costPrice", notes,
+                    created_at as "createdAt", updated_at as "updatedAt"
+        )
+        SELECT * FROM restored
+        UNION ALL
+        SELECT * FROM inserted
       `;
       return (rows[0] as Product) ?? null;
     },
@@ -2917,7 +2947,7 @@ export function createWorkersDatabase(env: Env): Database {
             cost_price = COALESCE(${data.costPrice ?? null}, cost_price),
             notes      = COALESCE(${data.notes ?? null}, notes),
             updated_at = NOW()
-        WHERE id = ${id} AND organization_id = ${organizationId}
+        WHERE id = ${id} AND organization_id = ${organizationId} AND removed_at IS NULL
         RETURNING id, name, barcode, sku,
                   cost_price as "costPrice", notes,
                   created_at as "createdAt", updated_at as "updatedAt"
@@ -2954,7 +2984,7 @@ export function createWorkersDatabase(env: Env): Database {
             WHERE i.product_id = p.id
           ) AS "inventoryCount"
         FROM products p
-        WHERE p.organization_id = ${organizationId}
+        WHERE p.organization_id = ${organizationId} AND p.removed_at IS NULL
         ORDER BY p.created_at ASC, p.id ASC
         OFFSET ${maxSkus}
       `;
@@ -2971,44 +3001,37 @@ export function createWorkersDatabase(env: Env): Database {
     },
 
     /**
-     * Delete one product, refusing rather than failing when inventory items
-     * still reference it. See {@link DeleteProductResult} for why the refusal
-     * is counted instead of caught.
+     * Remove one product by archiving it (`removed_at`), refusing while it still
+     * has open expiry entries. See {@link DeleteProductResult}.
      *
-     * Single statement so the count and the delete cannot separate: a
-     * count-then-delete would let an inventory item land in the gap and hit the
-     * `ON DELETE RESTRICT` constraint anyway, turning the considered 409 back
-     * into the 500 this replaces. Note this closes the FK race, not a business
-     * race -- an inventory item created against a product deleted in the same
-     * instant still loses, which is what the constraint is for.
+     * The row is kept because sales and write-off records hold its inventory
+     * items with `ON DELETE RESTRICT`, and the loss reports and credit claims
+     * read through them. "Open" means not yet dispositioned: an open entry is
+     * on the Expiry entries or Expired items page, where the user can clear it.
      *
-     * The blocking count is scoped to `product_id` alone, with no
-     * `organization_id` predicate, because that is exactly the constraint's own
-     * scope. Adding the org filter would let a cross-tenant row (which should
-     * not exist, but whose existence is the only case where the two scopes
-     * differ) pass the check and then raise the FK. The *delete* stays
-     * org-scoped, so this reads no other tenant's data -- it only counts.
+     * Single statement so the check and the archive cannot separate.
      */
     async deleteProduct(organizationId: string, id: number): Promise<DeleteProductResult> {
       const rows = await sql`
         WITH blocking AS (
           SELECT COUNT(*)::int AS n
           FROM inventory_items
-          WHERE product_id = ${id}
+          WHERE product_id = ${id} AND organization_id = ${organizationId}
+            AND status <> ALL(${[...DISPOSITIONED_STATUSES]})
         ), target AS (
           SELECT id FROM products
-          WHERE id = ${id} AND organization_id = ${organizationId}
-        ), deleted AS (
-          DELETE FROM products
-          WHERE id = ${id}
-            AND organization_id = ${organizationId}
+          WHERE id = ${id} AND organization_id = ${organizationId} AND removed_at IS NULL
+        ), removed AS (
+          UPDATE products
+          SET removed_at = NOW(), locked_over_plan = false, updated_at = NOW()
+          WHERE id IN (SELECT id FROM target)
             AND (SELECT n FROM blocking) = 0
           RETURNING id
         )
         SELECT
           (SELECT COUNT(*)::int FROM target) AS found,
           (SELECT n FROM blocking) AS "inventoryCount",
-          (SELECT COUNT(*)::int FROM deleted) AS removed
+          (SELECT COUNT(*)::int FROM removed) AS removed
       `;
 
       const row = rows[0];
@@ -3366,6 +3389,7 @@ export function createWorkersDatabase(env: Env): Database {
           LEFT JOIN inserted_products ip ON ip.sku = pi.sku
           LEFT JOIN products ep
             ON ep.organization_id = ${organizationId} AND ep.sku = pi.sku
+            AND ep.removed_at IS NULL
         ),
         inserted_items AS (
           INSERT INTO inventory_items (

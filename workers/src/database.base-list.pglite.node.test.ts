@@ -480,6 +480,36 @@ describe('base list adoption (real SQL)', () => {
       await adopt({ tierLevel: 3, room: 100 });
     };
 
+    const removeBySku = async (sku: string) => {
+      // `deleteProduct` itself is covered in database.product-excess-delete.
+      await sql`
+        UPDATE products SET removed_at = NOW(), locked_over_plan = false
+        WHERE organization_id = ${ORG} AND sku = ${sku}`;
+    };
+
+    it('unfreezes the next product when a visible one is removed', async () => {
+      await adoptAllTiers();
+      await db.reconcileBaseListLocks(ORG, 3);
+
+      await removeBySku('T1a');
+
+      expect(await db.reconcileBaseListLocks(ORG, 3)).toEqual({ excess: 1, locked: 1 });
+      expect(await locked()).toEqual(['T3b']);
+    });
+
+    it('does not add a removed product back on a top-up', async () => {
+      await adoptAllTiers();
+      await removeBySku('T1a');
+
+      const outcome = await adopt({ tierLevel: 3, room: 100 });
+
+      expect(outcome).toMatchObject({ kind: 'SUCCESS', imported: 0 });
+      const live = await sql`
+        SELECT sku FROM products WHERE organization_id = ${ORG} AND removed_at IS NULL`;
+      expect(live.map((row) => row.sku)).not.toContain('T1a');
+      expect(live).toHaveLength(4);
+    });
+
     it('locks the excess, highest tier then highest id first, and deletes nothing', async () => {
       await adoptAllTiers();
 

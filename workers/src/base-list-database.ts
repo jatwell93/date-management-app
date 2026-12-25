@@ -74,11 +74,13 @@ async function readBaseListState(
         SELECT o.base_list_supplier AS supplier,
                o.base_list_margin_pct AS "marginPct",
                o.base_list_adopted_at AS "adoptedAt",
-               (SELECT COUNT(*)::int FROM products p WHERE p.organization_id = o.id) AS "productCount",
+               (SELECT COUNT(*)::int FROM products p
+                WHERE p.organization_id = o.id AND p.removed_at IS NULL) AS "productCount",
                (SELECT COUNT(*)::int
                 FROM products p
                 JOIN master_catalogue_entries pe ON pe.id = p.catalogue_entry_id
                 WHERE p.organization_id = o.id
+                  AND p.removed_at IS NULL
                   AND pe.retired_at IS NULL
                   AND pe.rrp IS NOT NULL
                   AND NOT p.locked_over_plan
@@ -189,13 +191,14 @@ async function reconcileLocks(
     WITH excess AS (
       SELECT GREATEST(COUNT(*)::int - ${skuLimit}::int, 0) AS n
       FROM products
-      WHERE organization_id = ${organizationId}
+      WHERE organization_id = ${organizationId} AND removed_at IS NULL
     ),
     to_lock AS (
       SELECT p.id
       FROM products p
       JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
       WHERE p.organization_id = ${organizationId}
+        AND p.removed_at IS NULL
       ORDER BY e.base_tier DESC NULLS FIRST, e.id DESC
       LIMIT (SELECT n FROM excess)
     ),
@@ -203,6 +206,7 @@ async function reconcileLocks(
       UPDATE products p
       SET locked_over_plan = (p.id IN (SELECT id FROM to_lock))
       WHERE p.organization_id = ${organizationId}
+        AND p.removed_at IS NULL
         AND p.locked_over_plan IS DISTINCT FROM (p.id IN (SELECT id FROM to_lock))
       RETURNING p.id
     )
@@ -266,6 +270,7 @@ async function syncBaseListPrices(
           updated_at = NOW()
       FROM master_catalogue_entries e, org
       WHERE p.organization_id = ${organizationId}
+        AND p.removed_at IS NULL
         AND e.id = p.catalogue_entry_id
         AND e.retired_at IS NULL
         AND e.rrp IS NOT NULL
@@ -281,6 +286,7 @@ async function syncBaseListPrices(
            (SELECT COUNT(*) FROM products p
               JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
              WHERE p.organization_id = ${organizationId}
+               AND p.removed_at IS NULL
                AND e.retired_at IS NULL
                AND NOT p.locked_over_plan
                AND (p.cost_price IS DISTINCT FROM p.base_list_cost_price
@@ -289,6 +295,7 @@ async function syncBaseListPrices(
            (SELECT COUNT(*) FROM products p
               JOIN master_catalogue_entries e ON e.id = p.catalogue_entry_id
              WHERE p.organization_id = ${organizationId}
+               AND p.removed_at IS NULL
                AND e.retired_at IS NOT NULL)::int AS retired,
            (SELECT margin FROM org) AS margin
   `) as Array<Record<string, unknown>>;
@@ -301,7 +308,12 @@ async function syncBaseListPrices(
   };
 }
 
-/** The single insert statement of adoptBaseList: one row of counts. */
+/**
+ * The single insert statement of adoptBaseList: one row of counts.
+ *
+ * Its `NOT EXISTS` probes deliberately read removed products too (no
+ * `removed_at` filter): that is what stops a top-up adding one back.
+ */
 async function insertBaseListProducts(
   sql: NeonQueryFunction<false, false>,
   organizationId: string,

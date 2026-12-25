@@ -31,7 +31,8 @@ export function OverPlanBanner({
       <p>
         The extra base list products are frozen: you can no longer find or scan them when adding an
         expiry, but their existing expiries are still listed and nothing has been deleted. Upgrade
-        your plan to unfreeze them, or remove products you no longer stock.
+        your plan to unfreeze them, or remove products you no longer stock on the Products page.
+        Each removal makes room for a frozen one.
       </p>
     </section>
   );

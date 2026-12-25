@@ -289,6 +289,7 @@ export function createSupplierCreditDatabase(
                  )::int AS conflict_count
           FROM requested r
           LEFT JOIN products p ON p.id = r.id AND p.organization_id = ${organizationId}
+            AND p.removed_at IS NULL
           LEFT JOIN existing_target t ON TRUE
         ), brand_row AS (
           INSERT INTO brands (organization_id, name, source, created_at, updated_at)
