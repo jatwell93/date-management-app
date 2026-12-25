@@ -7,7 +7,7 @@ import { offlineStorage } from '../lib/offline-storage';
 import { calendarDaysUntil } from '../lib/utils';
 import { calculateMarkdownPrice, getMarkdownBandConfig } from '@shared/markdown';
 import { useMarkdownMatrices } from '../hooks/useMarkdownMatrix';
-import { apiService } from '../lib/api.service';
+import { apiService, ApiError } from '../lib/api.service';
 import { isNotFound, isPlanFrozen, isSkuLimit } from '../lib/api-errors';
 import { parseGS1Barcode } from '../lib/gs1-parser';
 import { synchronizeOfflineData } from '../lib/sync-manager';
@@ -261,7 +261,7 @@ export function ScanPage({ token }: ScanPageProps) {
     try {
       const authToken = await getFreshApiToken('scan-product-lookup');
       const product = await fetchProductWithFallback(barcodeToSearch, authToken || token);
-      if (!product) throw new Error('Product not found');
+      if (!product) throw new ApiError('Product not found', 404);
 
       setProductDetails(product);
 

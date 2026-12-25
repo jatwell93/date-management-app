@@ -536,6 +536,12 @@ describe('ScanPage Integration', () => {
     expect(screen.getByRole('link', { name: 'View plans' })).toBeInTheDocument();
   });
 
+  it('opens the form when the lookup answers with no product', async () => {
+    await scanWithLookups(() => Promise.resolve(null));
+
+    expect(await screen.findByText(/No catalog match/)).toBeInTheDocument();
+  });
+
   it('tries the other lookup when the first answers 404', async () => {
     await scanWithLookups((url) => {
       if (url.includes('/products/by-barcode/')) {
