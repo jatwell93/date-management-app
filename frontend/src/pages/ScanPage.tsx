@@ -309,6 +309,7 @@ export function ScanPage({ token }: ScanPageProps) {
       setShowNewProductForm(false);
       setNewProductName('');
       setNewProductSKU('');
+      setNewProductCostPrice('');
     } catch (err: unknown) {
       setSkuLimitHit(isSkuLimit(err));
       if (err instanceof Error) {

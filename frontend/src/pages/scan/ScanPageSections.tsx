@@ -87,6 +87,30 @@ const MESSAGE_CLASS = 'border px-4 py-3 rounded relative text-center mt-4';
 
 const LINK_CLASS = 'ml-0 block font-medium underline sm:ml-2 sm:inline';
 
+/** The ways out of a plan limit. */
+function PlanLimitLinks({
+  upgrade,
+  manageProducts,
+}: {
+  upgrade?: boolean;
+  manageProducts?: boolean;
+}) {
+  return (
+    <>
+      {upgrade && (
+        <Link to="/upgrade" className={LINK_CLASS}>
+          View plans
+        </Link>
+      )}
+      {manageProducts && (
+        <Link to="/products" className={LINK_CLASS}>
+          Manage products
+        </Link>
+      )}
+    </>
+  );
+}
+
 /**
  * Shown above the new-product form when the store has no room left. A warning,
  * not a block: the API decides. The status is admin and manager only, so for a
@@ -104,12 +128,7 @@ export function ProductLimitNotice({ token }: { token: string | null }) {
         Your store has {status.productCount} products and your plan allows {status.skuLimit}. Remove
         one or upgrade to add this.
       </span>
-      <Link to="/upgrade" className={LINK_CLASS}>
-        View plans
-      </Link>
-      <Link to="/products" className={LINK_CLASS}>
-        Manage products
-      </Link>
+      <PlanLimitLinks upgrade manageProducts />
     </div>
   );
 }
@@ -140,16 +159,7 @@ export function ScanMessages({
           role="alert"
         >
           <span className="block sm:inline">Error: {error}</span>
-          {offerUpgrade && (
-            <Link to="/upgrade" className={LINK_CLASS}>
-              View plans
-            </Link>
-          )}
-          {offerManageProducts && (
-            <Link to="/products" className={LINK_CLASS}>
-              Manage products
-            </Link>
-          )}
+          <PlanLimitLinks upgrade={offerUpgrade} manageProducts={offerManageProducts} />
         </div>
       )}
       {successMessage && (
