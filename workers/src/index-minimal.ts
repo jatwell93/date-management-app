@@ -3298,6 +3298,8 @@ async function handleDeleteProduct(
 ): Promise<Response> {
   const auth = await authenticateApiRequest(request, env, db);
   if (auth instanceof Response) return auth;
+  const denied = requireOrgRole(auth.role, env, ROLES.ADMIN, ROLES.MANAGER);
+  if (denied) return denied;
 
   const match = pathname.match(/^\/api\/products\/([^/]+)$/);
   const id = match ? parsePositiveInt(match[1]) : null;
@@ -3314,12 +3316,21 @@ async function handleDeleteProduct(
   if (result.outcome === 'blocked') {
     return jsonResponse(
       {
-        error: `Product has ${result.inventoryCount} inventory item(s) and cannot be deleted. Remove its inventory items first.`,
+        error: `This product still has open expiry entries (${result.inventoryCount}), so it cannot be removed. Delete or mark them sold on Expiry entries, or process past-date ones on Expired items.`,
         inventoryCount: result.inventoryCount,
       },
       409,
       env,
     );
+  }
+
+  // Removing a product makes room on the plan, so unfreeze the next one now.
+  // Best-effort: the removal has happened, and the status read reconciles again.
+  try {
+    const tier = await getOrganizationLaunchTier(auth.organizationId, db);
+    await db.reconcileBaseListLocks(auth.organizationId, resolveMaxSkus(tier, env));
+  } catch (error) {
+    console.error('reconcileBaseListLocks (remove product) error:', error);
   }
 
   return jsonResponse({ message: 'Product deleted successfully' }, 200, env);

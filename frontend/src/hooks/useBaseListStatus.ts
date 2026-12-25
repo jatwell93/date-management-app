@@ -4,7 +4,7 @@ import { apiService } from '../lib/api.service';
 import { useFreshApiToken } from './useFreshApiToken';
 
 export const OVER_PLAN_MESSAGE =
-  'Your store holds more products than your plan allows. Remove products or upgrade first.';
+  'Your store holds more products than your plan allows. Remove products on the Products page or upgrade first.';
 
 /**
  * The store's base-list status for the products page extras (top-up button, price

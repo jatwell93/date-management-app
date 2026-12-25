@@ -423,7 +423,9 @@ describe('Workers tier usage limits (real SQL)', () => {
 
       const created = await db.createProduct(ORG, { barcode: 'BAR-Y', name: 'Admitted' }, 5);
       expect(created?.name).toBe('Admitted');
-      expect(await countProducts()).toBe(5);
+      // Six rows, five live: the removed one is archived, not deleted.
+      expect(await db.countProducts(ORG)).toBe(5);
+      expect(await countProducts()).toBe(6);
     });
 
     it('does not count a discarded inventory item against the active-expiry cap', async () => {

@@ -225,40 +225,81 @@ describe('Workers excess-product export and product delete (real SQL)', () => {
   });
 
   describe('deleteProduct', () => {
-    it('deletes a product that nothing references', async () => {
+    const isRemoved = async (id: number): Promise<boolean> => {
+      const rows = await sql`SELECT removed_at FROM products WHERE id = ${id}`;
+      return rows[0]?.removed_at != null;
+    };
+
+    it('archives a product that nothing references', async () => {
       const id = await seedProduct({ name: 'disposable', createdAt: '2026-01-01T00:00:00Z' });
 
       expect(await makeDb().deleteProduct(ORG, id)).toEqual({ outcome: 'deleted' });
-      expect(await productExists(id)).toBe(false);
+      expect(await isRemoved(id)).toBe(true);
     });
 
-    it('reports not_found for an id that does not exist', async () => {
+    it('reports not_found for an unknown id and for an already removed product', async () => {
+      const id = await seedProduct({ name: 'once', createdAt: '2026-01-01T00:00:00Z' });
+      await makeDb().deleteProduct(ORG, id);
+
+      expect(await makeDb().deleteProduct(ORG, id)).toEqual({ outcome: 'not_found' });
       expect(await makeDb().deleteProduct(ORG, 999999)).toEqual({ outcome: 'not_found' });
     });
 
-    it('refuses a product held by inventory items, naming the count', async () => {
+    it('refuses a product with open expiry entries, naming the count', async () => {
       const id = await seedProduct({ name: 'held', createdAt: '2026-01-01T00:00:00Z' });
       await seedInventory(id, 2);
 
-      // Express let the ON DELETE RESTRICT constraint fire and surfaced a bare
-      // 500. The count is what makes the 409 actionable.
       expect(await makeDb().deleteProduct(ORG, id)).toEqual({
         outcome: 'blocked',
         inventoryCount: 2,
       });
-      expect(await productExists(id)).toBe(true);
+      expect(await isRemoved(id)).toBe(false);
     });
 
-    it('deletes once the last inventory item holding the product is gone', async () => {
-      const id = await seedProduct({ name: 'freed', createdAt: '2026-01-01T00:00:00Z' });
-      await seedInventory(id, 1);
+    it.each(['Sold Through', 'Processed'])(
+      'archives a product whose entries are all %s, keeping them',
+      async (status) => {
+        const id = await seedProduct({ name: 'history', createdAt: '2026-01-01T00:00:00Z' });
+        await seedInventory(id, 1);
+        await sql`UPDATE inventory_items SET status = ${status} WHERE product_id = ${id}`;
 
-      expect(await makeDb().deleteProduct(ORG, id)).toMatchObject({ outcome: 'blocked' });
+        expect(await makeDb().deleteProduct(ORG, id)).toEqual({ outcome: 'deleted' });
+        const items = await sql`SELECT id FROM inventory_items WHERE product_id = ${id}`;
+        expect(items).toHaveLength(1);
+      },
+    );
 
-      await sql`DELETE FROM inventory_items WHERE product_id = ${id}`;
+    it('hides a removed product from the list, lookups and counts', async () => {
+      const kept = await seedProduct({ name: 'kept', createdAt: '2026-01-01T00:00:00Z' });
+      const gone = await seedProduct({ name: 'gone', createdAt: '2026-02-01T00:00:00Z' });
+      const db = makeDb();
 
-      expect(await makeDb().deleteProduct(ORG, id)).toEqual({ outcome: 'deleted' });
-      expect(await productExists(id)).toBe(false);
+      await db.deleteProduct(ORG, gone);
+
+      expect((await db.findProducts(ORG)).map((p) => Number(p.id))).toEqual([kept]);
+      expect((await db.findProducts(ORG, { search: 'gone' })).map((p) => p.id)).toEqual([]);
+      expect(await db.countProducts(ORG)).toBe(1);
+      expect(await db.findProductById(ORG, gone)).toBeNull();
+      expect(await db.findProductByBarcode(ORG, `BAR-${ORG}-gone`)).toBeNull();
+      expect(await db.findProductBySku(ORG, `SKU-${ORG}-gone`)).toBeNull();
+      expect(await db.updateProduct(ORG, gone, { costPrice: 9 })).toBeNull();
+      expect(await db.findExcessProducts(ORG, 1)).toEqual([]);
+    });
+
+    it('restores the same row when its barcode is created again, within the plan limit', async () => {
+      const id = await seedProduct({ name: 'back', createdAt: '2026-01-01T00:00:00Z' });
+      await seedProduct({ name: 'other', createdAt: '2026-02-01T00:00:00Z' });
+      const db = makeDb();
+      await db.deleteProduct(ORG, id);
+      const input = { barcode: `BAR-${ORG}-back`, name: 'Back again', costPrice: 4 };
+
+      expect(await db.createProduct(ORG, input, 1)).toBeNull();
+      expect(await isRemoved(id)).toBe(true);
+
+      const restored = await db.createProduct(ORG, input, 2);
+      expect(Number(restored?.id)).toBe(id);
+      expect(restored?.name).toBe('Back again');
+      expect(await isRemoved(id)).toBe(false);
     });
 
     it('cannot delete another tenant product, and leaves it untouched', async () => {
@@ -273,6 +314,7 @@ describe('Workers excess-product export and product delete (real SQL)', () => {
       // first assertion alone.
       expect(await makeDb().deleteProduct(ORG, victim)).toEqual({ outcome: 'not_found' });
       expect(await productExists(victim)).toBe(true);
+      expect((await makeDb().findProductById(OTHER_ORG, victim))?.id).toBe(victim);
     });
 
     it('does not report another tenant product as blocked, leaking its inventory count', async () => {

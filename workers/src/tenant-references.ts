@@ -83,7 +83,8 @@ async function assertProductBelongsToOrganization(
 ): Promise<void> {
   const rows = await sql`
     SELECT id FROM products
-    WHERE id = ${productId} AND organization_id = ${organizationId} LIMIT 1`;
+    WHERE id = ${productId} AND organization_id = ${organizationId}
+      AND removed_at IS NULL LIMIT 1`;
   if (!rows[0]) {
     throw new Error(REFERENTIAL_ERRORS.product);
   }

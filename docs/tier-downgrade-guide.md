@@ -139,12 +139,13 @@ If you prefer to stay on your current tier, you must delete enough products/inve
 
 2. **Export excess products** (see [Exporting Excess Products](#exporting-excess-products) below)
 
-3. **Identify deletion candidates**:
-   - Products without inventory items (unused SKUs)
-   - Oldest products (by `created_at` date)
-   - Products with zero quantity across all areas
+3. **Identify removal candidates**:
+   - Products you no longer stock
+   - Products without expiry entries (unused SKUs)
 
-4. **Delete products** via UI or API:
+4. **Remove products** (admins and managers). In the app, open **Products**,
+   search for the product and choose **Remove**. The same action is available as
+   an API call:
 
    ```bash
    curl -X DELETE \
@@ -152,20 +153,24 @@ If you prefer to stay on your current tier, you must delete enough products/inve
      https://api.yourdomain.com/api/products/123
    ```
 
-   **A product still held by inventory items cannot be deleted.** The request
-   returns `409 Conflict` and names how many items are in the way:
+   A removed product leaves the product list and scanning and stops counting
+   toward your limit. Its past sales and write-offs stay in your reports, and a
+   base list top-up does not add it back. Creating or importing the same barcode
+   or SKU again restores it.
+
+   **A product with open expiry entries cannot be removed.** The request returns
+   `409 Conflict` and names how many entries are in the way:
 
    ```json
    {
-     "error": "Product has 3 inventory item(s) and cannot be deleted. Remove its inventory items first.",
+     "error": "This product still has open expiry entries (3), so it cannot be removed. Delete or mark them sold on Expiry entries, or process past-date ones on Expired items.",
      "inventoryCount": 3
    }
    ```
 
-   Delete or expire those inventory items first, then retry. The
-   `inventoryCount` column in the export above tells you in advance which
-   products this will apply to — a product with `inventoryCount` of `0` deletes
-   straight away, which is why step 3 recommends starting with those.
+   Clear those entries, then retry. Entries already marked sold or written off
+   do not block removal. The `inventoryCount` column in the export counts all
+   entries, open or closed.
 
 5. **Verify lock removal**:
    After deletion, check usage again. Once `totalSkus <= maxSkus`, the lock is automatically removed.

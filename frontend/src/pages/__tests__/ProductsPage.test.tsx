@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { ProductsPage, isEstimatedCost } from '../ProductsPage';
-import { apiService } from '../../lib/api.service';
+import { ApiError, apiService } from '../../lib/api.service';
 
 vi.mock('../../hooks/useFreshApiToken', () => {
   const getToken = vi.fn().mockResolvedValue('fresh-token');
@@ -8,7 +9,15 @@ vi.mock('../../hooks/useFreshApiToken', () => {
 });
 
 vi.mock('../../lib/api.service', () => ({
-  apiService: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
+  apiService: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
+  ApiError: class extends Error {
+    constructor(
+      message: string,
+      readonly status: number,
+    ) {
+      super(message);
+    }
+  },
 }));
 
 const imported = {
@@ -41,6 +50,11 @@ describe('isEstimatedCost', () => {
     expect(isEstimatedCost(own)).toBe(false);
   });
 });
+
+async function removePanadol() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Panadol 20s' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove product' }));
+}
 
 describe('ProductsPage', () => {
   beforeEach(() => {
@@ -118,5 +132,57 @@ describe('ProductsPage', () => {
     render(<ProductsPage token="t" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('boom');
+  });
+
+  it('removes a product only after confirmation, then reloads the list', async () => {
+    vi.mocked(apiService.get).mockResolvedValue({ products: [imported, own], total: 2 });
+    vi.mocked(apiService.delete).mockResolvedValue({});
+    render(<ProductsPage token="t" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Panadol 20s' }));
+    expect(apiService.delete).not.toHaveBeenCalled();
+
+    vi.mocked(apiService.get).mockResolvedValue({ products: [own], total: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove product' }));
+
+    await waitFor(() => expect(screen.queryByText('Panadol 20s')).not.toBeInTheDocument());
+    expect(apiService.delete).toHaveBeenCalledWith('/products/1', 'fresh-token');
+  });
+
+  it('says why a product with open entries cannot be removed and links to them', async () => {
+    vi.mocked(apiService.get).mockResolvedValue({ products: [imported], total: 1 });
+    vi.mocked(apiService.delete).mockRejectedValue(
+      new ApiError('This product still has open expiry entries (2).', 409),
+    );
+    render(
+      <MemoryRouter>
+        <ProductsPage token="t" />
+      </MemoryRouter>,
+    );
+
+    await removePanadol();
+
+    expect(await screen.findByText(/open expiry entries \(2\)/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Expiry entries' })).toHaveAttribute(
+      'href',
+      '/expiry-entries',
+    );
+    expect(screen.getByText('Panadol 20s')).toBeInTheDocument();
+  });
+
+  it('searches on the server, so products past the first page can be removed', async () => {
+    vi.mocked(apiService.get).mockResolvedValue({ products: [imported], total: 500 });
+    render(<ProductsPage token="t" />);
+    await screen.findByText('Panadol 20s');
+
+    vi.mocked(apiService.get).mockResolvedValue({ products: [], total: 0 });
+    fireEvent.change(screen.getByLabelText('Search products'), { target: { value: 'a & b' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+
+    expect(await screen.findByText('No products match.')).toBeInTheDocument();
+    expect(apiService.get).toHaveBeenCalledWith(
+      '/products?limit=100&search=a%20%26%20b',
+      'fresh-token',
+    );
   });
 });

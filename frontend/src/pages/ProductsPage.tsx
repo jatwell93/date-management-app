@@ -1,11 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { BaseListPriceSync } from '../components/BaseListPriceSync';
 import { BaseListTopUp } from '../components/BaseListTopUp';
 import { OverPlanBanner } from '../components/OverPlanBanner';
-import { apiService } from '../lib/api.service';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '../components/ui/alert-dialog';
+import { Input } from '../components/ui/input';
+import { ApiError, apiService } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
 interface ProductsPageProps {
@@ -46,7 +59,7 @@ function formatCost(value: number | string | null): string {
   return cost === null ? '-' : currency.format(cost);
 }
 
-function useProducts(token: string | null) {
+function useProducts(token: string | null, search: string) {
   const getFreshApiToken = useFreshApiToken(token);
   const [products, setProducts] = useState<ProductRow[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -59,7 +72,11 @@ function useProducts(token: string | null) {
     const load = async () => {
       try {
         const authToken = await getFreshApiToken('products-list');
-        const data = await apiService.get<ProductListResponse>('/products?limit=100', authToken);
+        const query = search ? `&search=${encodeURIComponent(search)}` : '';
+        const data = await apiService.get<ProductListResponse>(
+          `/products?limit=100${query}`,
+          authToken,
+        );
         if (cancelled) return;
         setError(null);
         setProducts(data.products);
@@ -73,7 +90,7 @@ function useProducts(token: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [getFreshApiToken, reloadKey]);
+  }, [getFreshApiToken, reloadKey, search]);
 
   const saveCost = useCallback(
     async (id: number, costPrice: number) => {
@@ -85,7 +102,17 @@ function useProducts(token: string | null) {
     [getFreshApiToken],
   );
 
-  return { products, total, error, saveCost, reload, reloadKey };
+  const removeProduct = useCallback(
+    async (id: number) => {
+      const authToken = await getFreshApiToken('products-remove');
+      await apiService.delete(`/products/${id}`, authToken);
+      // Refetch rather than filter: removing one can unfreeze another.
+      reload();
+    },
+    [getFreshApiToken, reload],
+  );
+
+  return { products, total, error, saveCost, removeProduct, reload, reloadKey };
 }
 
 function parseCost(text: string): number | null {
@@ -166,12 +193,85 @@ function CostEditor({
   );
 }
 
+function RemoveProduct({
+  product,
+  onRemove,
+}: {
+  product: ProductRow;
+  onRemove: (id: number) => Promise<void>;
+}) {
+  const [error, setError] = useState<unknown>(null);
+  const [removing, setRemoving] = useState(false);
+
+  const remove = async () => {
+    setRemoving(true);
+    setError(null);
+    try {
+      await onRemove(product.id);
+    } catch (err: unknown) {
+      setError(err);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <>
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={removing}
+            aria-label={`Remove ${product.name}`}
+          >
+            Remove
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {product.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It leaves your product list and scanning, and a base list top-up will not add it back.
+              Past sales and write-offs stay in your reports. Scanning or uploading it again
+              restores it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void remove()}>Remove product</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {error ? <RemoveError error={error} /> : null}
+    </>
+  );
+}
+
+function RemoveError({ error }: { error: unknown }) {
+  // 409: open expiry entries stand in the way, so link to where they are cleared.
+  const blocked = error instanceof ApiError && error.status === 409;
+  return (
+    <div role="alert" className="w-full text-sm text-semantic-critical">
+      <p>{error instanceof Error ? error.message : 'Could not remove the product.'}</p>
+      {blocked ? (
+        <p className="flex gap-3 underline">
+          <Link to="/expiry-entries">Expiry entries</Link>
+          <Link to="/expired-items">Expired items</Link>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function ProductItem({
   product,
   onSave,
+  onRemove,
 }: {
   product: ProductRow;
   onSave: (id: number, cost: number) => Promise<void>;
+  onRemove: (id: number) => Promise<void>;
 }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-b py-3 last:border-b-0">
@@ -185,6 +285,7 @@ function ProductItem({
         <span>{formatCost(product.costPrice)}</span>
         {isEstimatedCost(product) ? <Badge variant="pending">Estimated</Badge> : null}
         <CostEditor product={product} onSave={onSave} />
+        <RemoveProduct product={product} onRemove={onRemove} />
       </div>
     </li>
   );
@@ -202,13 +303,19 @@ function EmptyState() {
 function ProductList({
   products,
   total,
+  searching,
   onSave,
+  onRemove,
 }: {
   products: ProductRow[];
   total: number;
+  searching: boolean;
   onSave: (id: number, cost: number) => Promise<void>;
+  onRemove: (id: number) => Promise<void>;
 }) {
-  if (products.length === 0) return <EmptyState />;
+  if (products.length === 0) {
+    return searching ? <p className="text-sm">No products match.</p> : <EmptyState />;
+  }
   return (
     <>
       <p className="mb-2 text-sm text-semantic-text-secondary">
@@ -219,15 +326,44 @@ function ProductList({
       </p>
       <ul>
         {products.map((product) => (
-          <ProductItem key={product.id} product={product} onSave={onSave} />
+          <ProductItem key={product.id} product={product} onSave={onSave} onRemove={onRemove} />
         ))}
       </ul>
     </>
   );
 }
 
+function ProductSearch({ onSearch }: { onSearch: (text: string) => void }) {
+  const [text, setText] = useState('');
+  return (
+    <form
+      role="search"
+      className="flex gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSearch(text.trim());
+      }}
+    >
+      <Input
+        type="search"
+        aria-label="Search products"
+        placeholder="Name, barcode or SKU"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <Button type="submit" variant="outline">
+        Search
+      </Button>
+    </form>
+  );
+}
+
 export function ProductsPage({ token }: ProductsPageProps) {
-  const { products, total, error, saveCost, reload, reloadKey } = useProducts(token);
+  const [search, setSearch] = useState('');
+  const { products, total, error, saveCost, removeProduct, reload, reloadKey } = useProducts(
+    token,
+    search,
+  );
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 p-4">
@@ -241,6 +377,7 @@ export function ProductsPage({ token }: ProductsPageProps) {
           <OverPlanBanner token={token} refreshKey={reloadKey} />
           <BaseListPriceSync token={token} onSynced={reload} />
           <BaseListTopUp token={token} onToppedUp={reload} />
+          <ProductSearch onSearch={setSearch} />
           {error ? (
             <p role="alert" className="text-sm text-semantic-critical">
               {error}
@@ -248,7 +385,13 @@ export function ProductsPage({ token }: ProductsPageProps) {
           ) : null}
           {!error && products === null ? <p role="status">Loading products…</p> : null}
           {products !== null ? (
-            <ProductList products={products} total={total} onSave={saveCost} />
+            <ProductList
+              products={products}
+              total={total}
+              searching={search !== ''}
+              onSave={saveCost}
+              onRemove={removeProduct}
+            />
           ) : null}
         </CardContent>
       </Card>

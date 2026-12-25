@@ -996,18 +996,30 @@ describe('minimal API route table', () => {
         { deleteProduct: vi.fn().mockResolvedValue({ outcome: 'blocked', inventoryCount: 3 }) },
       );
 
-      // `inventory_items_product_id_fkey` is ON DELETE RESTRICT. Express caught
-      // only Prisma's P2025, so the P2003 reached the generic error middleware
-      // and the customer saw a bare 500 -- on exactly the products the export
-      // had just listed with a non-zero inventoryCount.
       const response = await resolveDelete('/api/products/12', database);
 
       expect(response?.status).toBe(409);
       await expect(response?.json()).resolves.toEqual({
         error:
-          'Product has 3 inventory item(s) and cannot be deleted. Remove its inventory items first.',
+          'This product still has open expiry entries (3), so it cannot be removed. Delete or mark them sold on Expiry entries, or process past-date ones on Expired items.',
         inventoryCount: 3,
       });
+    });
+
+    it('refuses a team member without removing anything', async () => {
+      mockedAuthenticateClerkRequest.mockResolvedValue(authenticatedClerkOrgContext);
+      const deleteProduct = vi.fn();
+      const database = {
+        deleteProduct,
+        sql: vi.fn(() =>
+          Promise.resolve([{ id: 7, organizationId: 'org_123', role: 'team_member' }]),
+        ),
+      } as unknown as Database;
+
+      const response = await resolveDelete('/api/products/12', database);
+
+      expect(response?.status).toBe(403);
+      expect(deleteProduct).not.toHaveBeenCalled();
     });
 
     it('answers a non-numeric id with 400 rather than falling through to 404', async () => {

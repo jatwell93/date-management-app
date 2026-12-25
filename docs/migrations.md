@@ -22,7 +22,7 @@ how production schema changes are applied.
 
 The history is a set of `NNNN_name.up.sql` / `NNNN_name.down.sql` pairs plus
 `database/migrations/manifest.json`, which is the declaration of intent for each migration.
-`0000_baseline` through `0021_add_base_sku_list` are defined in the history today. A fresh install
+`0000_baseline` through `0022_add_products_removed_at` are defined in the history today. A fresh install
 applies all of them; an existing database receives the newest ones through the rollout in
 `docs/migrations-deploy-runbook.md`, so a migration can be defined here before production has it.
 

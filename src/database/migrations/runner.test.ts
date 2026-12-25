@@ -97,6 +97,7 @@ test('loads the relocated authoritative repository history', async () => {
       '0019',
       '0020',
       '0021',
+      '0022',
     ],
   );
   assert.equal(
