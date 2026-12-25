@@ -7,8 +7,8 @@ import { offlineStorage } from '../lib/offline-storage';
 import { calendarDaysUntil } from '../lib/utils';
 import { calculateMarkdownPrice, getMarkdownBandConfig } from '@shared/markdown';
 import { useMarkdownMatrices } from '../hooks/useMarkdownMatrix';
-import { apiService } from '../lib/api.service';
-import { isNotFound, isPlanFrozen } from '../lib/api-errors';
+import { apiService, ApiError } from '../lib/api.service';
+import { isNotFound, isPlanFrozen, isSkuLimit } from '../lib/api-errors';
 import { parseGS1Barcode } from '../lib/gs1-parser';
 import { synchronizeOfflineData } from '../lib/sync-manager';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
@@ -16,6 +16,7 @@ import { useHandheldDetectionContext } from '../contexts/HandheldContext';
 import { HardwareScanResult } from '../types/handheld';
 import {
   NewProductForm,
+  ProductLimitNotice,
   ProductPanel,
   RecentEntriesList,
   ScanMessages,
@@ -65,6 +66,7 @@ export function ScanPage({ token }: ScanPageProps) {
   const [storeAreas, setStoreAreas] = useState<StoreArea[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [planBlocked, setPlanBlocked] = useState(false);
+  const [skuLimitHit, setSkuLimitHit] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showNewProductForm, setShowNewProductForm] = useState<boolean>(false);
   const [newProductName, setNewProductName] = useState<string>('');
@@ -164,8 +166,12 @@ export function ScanPage({ token }: ScanPageProps) {
     setRecentEntries(null);
     setError(null);
     setPlanBlocked(false);
+    setSkuLimitHit(false);
     setSuccessMessage(null);
     setShowNewProductForm(false);
+    setNewProductName('');
+    setNewProductSKU('');
+    setNewProductCostPrice('');
     setMarkdownPrice(null);
     setMarkdownPercentage(null);
     setIsExpiredStock(false);
@@ -251,29 +257,22 @@ export function ScanPage({ token }: ScanPageProps) {
       return;
     }
 
+    const barcodeToSearch = resolveBarcodeForLookup(rawBarcode);
     try {
-      const barcodeToSearch = resolveBarcodeForLookup(rawBarcode);
       const authToken = await getFreshApiToken('scan-product-lookup');
       const product = await fetchProductWithFallback(barcodeToSearch, authToken || token);
-
-      if (!product) {
-        setShowNewProductForm(true);
-        return;
-      }
+      if (!product) throw new ApiError('Product not found', 404);
 
       setProductDetails(product);
 
       await loadProductRelatedData(product, authToken || token);
     } catch (err: unknown) {
       setPlanBlocked(isPlanFrozen(err));
-      if (err instanceof Error) {
-        if (err.message.includes('404')) {
-          setShowNewProductForm(true);
-        } else {
-          setError(err.message);
-        }
-      } else {
-        setError('An unknown error occurred');
+      setError(err instanceof Error ? err.message : 'An unknown error occurred');
+      if (isNotFound(err)) {
+        // Create under the code the next scan will look up, not the raw GS1 string.
+        setScannedBarcode(barcodeToSearch);
+        setShowNewProductForm(true);
       }
     }
   };
@@ -291,6 +290,7 @@ export function ScanPage({ token }: ScanPageProps) {
       return;
     }
 
+    setSkuLimitHit(false);
     try {
       const authToken = await getFreshApiToken('scan-product-create');
       const newProduct = await apiService.post<ProductDetails>(
@@ -309,7 +309,9 @@ export function ScanPage({ token }: ScanPageProps) {
       setShowNewProductForm(false);
       setNewProductName('');
       setNewProductSKU('');
+      setNewProductCostPrice('');
     } catch (err: unknown) {
+      setSkuLimitHit(isSkuLimit(err));
       if (err instanceof Error) {
         setError(err.message);
       } else {
@@ -481,8 +483,10 @@ export function ScanPage({ token }: ScanPageProps) {
               error={error}
               successMessage={successMessage}
               errorRef={errorRef}
-              offerUpgrade={planBlocked}
+              offerUpgrade={planBlocked || skuLimitHit}
+              offerManageProducts={skuLimitHit}
             />
+            {showNewProduct && <ProductLimitNotice token={token} />}
             {showNewProduct && (
               <NewProductForm
                 barcode={scannedBarcode ?? ''}
