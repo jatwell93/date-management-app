@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useBaseListStatus } from '../../hooks/useBaseListStatus';
 import type { MarkdownCreditContext } from '@shared/markdown-credit-context';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
@@ -84,15 +85,52 @@ const FIELD_LABEL_CLASS = 'text-foreground';
 const FIELD_INPUT_CLASS = 'mt-1 h-11 border-input bg-background text-foreground';
 const MESSAGE_CLASS = 'border px-4 py-3 rounded relative text-center mt-4';
 
+const LINK_CLASS = 'ml-0 block font-medium underline sm:ml-2 sm:inline';
+
+/**
+ * Shown above the new-product form when the store has no room left. A warning,
+ * not a block: the API decides. The status is admin and manager only, so for a
+ * team member it never loads and the refused create explains instead.
+ */
+export function ProductLimitNotice({ token }: { token: string | null }) {
+  const { status } = useBaseListStatus(token);
+  if (!status || status.productCount < status.skuLimit) return null;
+  return (
+    <div
+      className={`bg-semantic-warning-muted border-semantic-warning text-semantic-warning-muted-foreground ${MESSAGE_CLASS}`}
+      role="status"
+    >
+      <span className="block tabular-nums">
+        Your store has {status.productCount} products and your plan allows {status.skuLimit}. Remove
+        one or upgrade to add this.
+      </span>
+      <Link to="/upgrade" className={LINK_CLASS}>
+        View plans
+      </Link>
+      <Link to="/products" className={LINK_CLASS}>
+        Manage products
+      </Link>
+    </div>
+  );
+}
+
 interface ScanMessagesProps {
   error: string | null;
   successMessage: string | null;
   errorRef: React.Ref<HTMLDivElement>;
   /** The error is a plan limit: offer the way out. */
   offerUpgrade?: boolean;
+  /** Removing a product would also clear the limit. */
+  offerManageProducts?: boolean;
 }
 
-export function ScanMessages({ error, successMessage, errorRef, offerUpgrade }: ScanMessagesProps) {
+export function ScanMessages({
+  error,
+  successMessage,
+  errorRef,
+  offerUpgrade,
+  offerManageProducts,
+}: ScanMessagesProps) {
   return (
     <>
       {error && (
@@ -103,8 +141,13 @@ export function ScanMessages({ error, successMessage, errorRef, offerUpgrade }: 
         >
           <span className="block sm:inline">Error: {error}</span>
           {offerUpgrade && (
-            <Link to="/upgrade" className="ml-0 block font-medium underline sm:ml-2 sm:inline">
+            <Link to="/upgrade" className={LINK_CLASS}>
               View plans
+            </Link>
+          )}
+          {offerManageProducts && (
+            <Link to="/products" className={LINK_CLASS}>
+              Manage products
             </Link>
           )}
         </div>

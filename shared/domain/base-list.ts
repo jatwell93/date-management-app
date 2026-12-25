@@ -70,6 +70,9 @@ export interface BaseListStatus {
   availableBySupplier: Record<BaseListSupplier, number>;
 }
 
+/** A product create refused because the plan's product limit is reached. */
+export const SKU_LIMIT_CODE = 'SKU_LIMIT';
+
 /** A scan lookup that matched a product frozen by the plan's product limit. */
 export const PRODUCT_OVER_PLAN_CODE = 'PRODUCT_OVER_PLAN';
 export const PRODUCT_OVER_PLAN_MESSAGE = 'This product is unavailable on your current plan.';

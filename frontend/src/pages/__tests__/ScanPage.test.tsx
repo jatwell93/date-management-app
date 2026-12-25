@@ -429,7 +429,7 @@ describe('ScanPage Integration', () => {
   it('shows new product form if product not found', async () => {
     (apiService.get as jest.Mock).mockImplementation((url) => {
       if (url === '/store-areas') return Promise.resolve(mockStoreAreas);
-      return Promise.reject(new Error('404 Not found'));
+      return Promise.reject(new ApiError('Product not found', 404));
     });
 
     render(
@@ -484,11 +484,56 @@ describe('ScanPage Integration', () => {
     expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/upgrade');
   });
 
-  it('still says Product not found, with no upgrade link, for an unknown code', async () => {
+  it('says Product not found and offers to create it, for an unknown code', async () => {
     await scanWithLookups(() => Promise.reject(apiError(404, 'Product not found')));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Product not found');
+    expect(screen.getByText(/No catalog match for barcode 1234567890/i)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View plans' })).not.toBeInTheDocument();
+  });
+
+  const unknownWithCount = (productCount: number) => (url: string) =>
+    url === '/base-list/status'
+      ? Promise.resolve({ productCount, skuLimit: 500 })
+      : Promise.reject(apiError(404, 'Product not found'));
+
+  it('says the store is at its product limit before the form is filled in', async () => {
+    await scanWithLookups(unknownWithCount(500));
+
+    expect(
+      await screen.findByText(/has 500 products and your plan allows 500/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/upgrade');
+    expect(screen.getByRole('link', { name: 'Manage products' })).toHaveAttribute(
+      'href',
+      '/products',
+    );
+  });
+
+  it('shows no limit notice under the product limit', async () => {
+    await scanWithLookups(unknownWithCount(499));
+
+    await screen.findByText(/No catalog match/);
+    await waitFor(() =>
+      expect(apiService.get).toHaveBeenCalledWith('/base-list/status', mockToken),
+    );
+    expect(screen.queryByText(/your plan allows/)).not.toBeInTheDocument();
+  });
+
+  it('offers plans and product management when the create hits the limit', async () => {
+    (apiService.post as jest.Mock).mockRejectedValue(
+      apiError(402, 'SKU limit reached for your subscription tier (max 500)', 'SKU_LIMIT'),
+    );
+    await scanWithLookups(() => Promise.reject(apiError(404, 'Product not found')));
+    await screen.findByText(/No catalog match/);
+
+    fireEvent.change(screen.getByLabelText(/Product Name/i), { target: { value: 'New' } });
+    fireEvent.change(screen.getByLabelText(/^SKU$/i), { target: { value: 'NEW-1' } });
+    fireEvent.change(screen.getByLabelText(/Cost Price/i), { target: { value: '1' } });
+    userEvent.click(screen.getByRole('button', { name: /Create product/i }));
+
+    expect(await screen.findByRole('link', { name: 'Manage products' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View plans' })).toBeInTheDocument();
   });
 
   it('tries the other lookup when the first answers 404', async () => {
@@ -506,7 +551,7 @@ describe('ScanPage Integration', () => {
   it('creates a scanned product using the camelCase cost price contract', async () => {
     (apiService.get as jest.Mock).mockImplementation((url) => {
       if (url === '/store-areas') return Promise.resolve(mockStoreAreas);
-      return Promise.reject(new Error('404 Not found'));
+      return Promise.reject(new ApiError('Product not found', 404));
     });
     (apiService.post as jest.Mock).mockResolvedValue(mockProductBarcode);
 
@@ -551,7 +596,7 @@ describe('ScanPage Integration', () => {
   const mockUnknownProduct = () => {
     (apiService.get as jest.Mock).mockImplementation((url) => {
       if (url === '/store-areas') return Promise.resolve(mockStoreAreas);
-      return Promise.reject(new Error('404 Not found'));
+      return Promise.reject(new ApiError('Product not found', 404));
     });
   };
 
@@ -1103,9 +1148,9 @@ describe('ScanPage Integration', () => {
           return Promise.resolve(mockStoreAreas);
         }
         if (url.includes(`/products/by-barcode/${invalidGs1Barcode}`)) {
-          return Promise.reject(new Error('404 Not found'));
+          return Promise.reject(new ApiError('Product not found', 404));
         }
-        return Promise.reject(new Error(`Not found: ${url}`));
+        return Promise.reject(new ApiError(`Not found: ${url}`, 404));
       });
 
       render(

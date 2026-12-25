@@ -1740,6 +1740,7 @@ describe('minimal API route table', () => {
     expect(response?.status).toBe(402);
     await expect(response?.json()).resolves.toMatchObject({
       error: expect.stringContaining('SKU limit reached'),
+      code: 'SKU_LIMIT',
       limit: 500,
       retryable: false,
     });
