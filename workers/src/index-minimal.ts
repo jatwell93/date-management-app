@@ -3275,15 +3275,10 @@ const EXCESS_PRODUCT_CSV_HEADERS = [
  * rehomed for the same reason: no code call site, but `docs/tier-downgrade-guide.md`
  * hands customers the `curl` verbatim.
  *
- * **One deliberate divergence from Express: 409, not 500, when inventory items
- * still reference the product.** `inventory_items_product_id_fkey` is
- * `ON DELETE RESTRICT`, and Express caught only Prisma's P2025, so the P2003
- * reached the generic error middleware and the customer saw a bare 500. The
- * products this fires on are precisely the ones the export lists with a
- * non-zero `inventoryCount`, so a customer working the documented flow top to
- * bottom hits it on their first attempt. The 409 names the count so the next
- * step is obvious. See `database.ts` `DeleteProductResult` for why the blocker
- * is counted in the statement rather than caught from the constraint.
+ * Admin or manager only. The product is archived, not deleted, so its sales and
+ * write-off history stays (see `database.ts` `deleteProduct`). It is refused
+ * with 409, naming the count, only while the product has open expiry entries.
+ * The plan locks are then recalculated, which can unfreeze another product.
  *
  * Matched as `[^/]+` rather than `\d+` so a non-numeric id reaches this handler
  * and gets Express's 400 (`product.controller.ts` `parseProductId`) instead of

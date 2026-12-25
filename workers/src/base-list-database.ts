@@ -308,7 +308,12 @@ async function syncBaseListPrices(
   };
 }
 
-/** The single insert statement of adoptBaseList: one row of counts. */
+/**
+ * The single insert statement of adoptBaseList: one row of counts.
+ *
+ * Its `NOT EXISTS` probes deliberately read removed products too (no
+ * `removed_at` filter): that is what stops a top-up adding one back.
+ */
 async function insertBaseListProducts(
   sql: NeonQueryFunction<false, false>,
   organizationId: string,
