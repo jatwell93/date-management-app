@@ -119,6 +119,7 @@ import {
   parseSyncBaseListBody,
   PRODUCT_OVER_PLAN_CODE,
   PRODUCT_OVER_PLAN_MESSAGE,
+  SKU_LIMIT_CODE,
   type AdoptBaseListResult,
   type BaseListStatus,
   type ParseAdoptResult,
@@ -2946,7 +2947,7 @@ async function handleCreateProduct(request: Request, db: Database, env: Env): Pr
         enforced,
       });
       if (enforced) {
-        return usageLimitResponse('SKU', maxSkus, env);
+        return usageLimitResponse('SKU', maxSkus, env, SKU_LIMIT_CODE);
       }
       // Measure-only: re-run the same statement with the cap lifted. The first
       // attempt inserted nothing (it returned no rows), so this is the only
@@ -5524,10 +5525,11 @@ function logUsageLimitReached(input: {
   );
 }
 
-function usageLimitResponse(resource: string, limit: number, env: Env): Response {
+function usageLimitResponse(resource: string, limit: number, env: Env, code?: string): Response {
   return jsonResponse(
     {
       error: `${resource} limit reached for your subscription tier (max ${limit})`,
+      ...(code === undefined ? {} : { code }),
       limit,
       retryable: false,
     },
