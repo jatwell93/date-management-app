@@ -1,6 +1,6 @@
 # PharmIQ — Brand Style Guide
-> **Version 2.0** | May 2026 | Status: Production Ready
-> Prepared for design and development teams. Supersedes v1.2.
+> **Version 2.2** | December 2026 | Status: Production Ready
+> Prepared for design and development teams. Supersedes v2.1.
 > *Informed by design system analysis of Linear, Resend, and Mintlify.*
 
 ---
@@ -15,10 +15,11 @@
 | **Accent Color** | Amber `#D97706` |
 | **Dark Canvas** | Deep Navy `#070E1A` |
 | **Display Font** | Fraunces (variable serif — Google Fonts) |
-| **Heading/UI Font** | Outfit (geometric sans — Google Fonts) |
-| **Body Font** | Inter |
-| **Mono Font** | JetBrains Mono |
-| **Consumer Font** | Bricolage Grotesque + DM Sans |
+| **Heading/UI Font** | Atkinson Hyperlegible Next (Google Fonts) |
+| **Body Font** | Atkinson Hyperlegible Next |
+| **Marketing style** | Mint bands; dark canvas for launches |
+| **Mono Font** | Source Code Pro |
+| **Worker tools** | Same type stack as everything else |
 | **Logo Style** | Combination Mark — Hex-chart icon + wordmark |
 | **Brand Personality** | Expert Friend · Infrastructure · Moment of Clarity · Professional Assurance |
 | **Core Audience** | Independent pharmacists, pharmacy owners, multi-site pharmacy networks |
@@ -96,7 +97,8 @@ PharmIQ Command Center (The Ecosystem)
 ├── Heat-Map Dashboard     (Module — Margin Optimization)
 ├── Dead-Stock Optimizer   (Module — Inventory Rebalancing)
 ├── Expiry Mate            (Module — Waste Elimination)
-└── Pay Checker            (Module — Compliance Insurance)
+├── Pay Checker            (Module — Compliance Insurance)
+└── Opportunity Calculator (Free tool — Professional services revenue)
 ```
 
 **Rules:**
@@ -279,11 +281,8 @@ Amber/ochre has strong visual associations with the Australian landscape — the
 **Why Fraunces as the display typeface?**
 Fraunces is a variable optical-size serif (Google Fonts) with genuine character at large display sizes — crisp, authoritative, with subtle warmth in its letterforms. It plays the same role Domaine Display plays at Resend: editorial authority that elevates the brand above pure utility software. No AU pharmacy tech competitor uses serif display type. This is unoccupied territory that reinforces "Expert Friend" positioning.
 
-**Why Outfit for UI headings?**
-Outfit is a clean geometric sans with wider, more open apertures than Space Grotesk — different from both XTender's Plus Jakarta Sans and from the overused startup-sans aesthetic. It sits cleanly above Inter at every heading size and reads as confident without shouting.
-
-**Why Inter for body?**
-Inter is the gold standard for data-dense B2B SaaS UIs. Its tabular numeral support is critical for pharmacy metrics. Every pharmacist who uses a computer already reads Inter — it creates zero friction.
+**Why Atkinson Hyperlegible Next for screens?**
+Drawn for the Braille Institute to keep similar characters apart (capital I, lowercase l and 1; zero and O). In a pharmacy, misreading a batch code or a strength matters more than stylistic flavour. One family covers headings, body and data.
 
 ---
 
@@ -294,8 +293,9 @@ Inter is the gold standard for data-dense B2B SaaS UIs. Its tabular numeral supp
 | Name | Hex | Usage |
 |------|-----|-------|
 | **PharmIQ Teal** | `#0F766E` | CTAs, active states, logo mark, focus rings, chart series 1 |
-| **Teal Light** | `#14B8A6` | Hover states on teal elements, illustrated highlights |
-| **Teal Dark** | `#0D5D5A` | Pressed/active states, deep teal emphasis |
+| **Teal Light** | `#14B8A6` | Illustrated highlights, teal on dark surfaces |
+| **Teal Dark** | `#115E59` | Hover state for teal actions |
+| **Teal Pressed** | `#134E4A` | Active/pressed state |
 | **Teal 50** | `#F0FDFA` | Row hover, selected row backgrounds |
 | **Teal 100** | `#CCFBF1` | Selected backgrounds, teal fills |
 | **PharmIQ Amber** | `#D97706` | Expiry alerts, dead-stock flags, urgency indicators |
@@ -321,23 +321,24 @@ Depth is built through surface lift, not drop shadows. Use adjacent surfaces fro
 | Token | Hex | Use |
 |-------|-----|-----|
 | `canvas` | `#FFFFFF` | Page backgrounds, primary surface |
-| `surface-1` | `#F8FAFC` | Card backgrounds, sidebar fills |
-| `surface-2` | `#F1F5F9` | Elevated cards, hover states, nested panels |
-| `surface-3` | `#E2E8F0` | Deep hierarchy chips, strong dividers |
+| `surface-1` | `#FFFFFF` | Cards and sidebars (separated by a hairline) |
+| `surface-2` | `#FAFAF9` | Page wash, elevated panels, hover states |
+| `surface-3` | `#F5F5F4` | Nested panels, chips, disabled fills |
+| `surface-4` | `#E7E5E4` | Strong fills, disabled controls |
 
 ---
 
 #### 3.2.3 Surface Ladder — Dark Canvas (Marketing / Hero)
 
-The marketing site and hero sections use a deep navy dark canvas. The existing PharmIQ Navy becomes Surface 1 on the dark ladder — it's always been the right tone, just repositioned in the hierarchy.
+Launch and campaign moments may use a deep navy dark canvas; everyday marketing uses mint bands (Part 4C). The existing PharmIQ Navy becomes Surface 1 on the dark ladder — it's always been the right tone, just repositioned in the hierarchy.
 
 | Token | Hex | Use |
 |-------|-----|-----|
-| `canvas-dark` | `#070E1A` | Marketing hero background, dark section anchor |
+| `canvas-dark` | `#070E1A` | Launch hero background |
 | `dark-surface-1` | `#0F172A` | Elevated cards on dark canvas (existing PharmIQ Navy) |
 | `dark-surface-2` | `#1E293B` | Feature cards, pricing tiers on dark |
-| `dark-surface-3` | `#273549` | Further elevated, inline code blocks |
-| `dark-surface-4` | `#334155` | Highest elevation on dark canvas |
+| `dark-surface-3` | `#334155` | Further elevated, inline code blocks |
+| `dark-surface-4` | `#475569` | Highest elevation on dark canvas |
 
 ---
 
@@ -347,8 +348,8 @@ Translucent borders replace traditional border colors. They adapt to whatever su
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `hairline` | `rgba(15,23,42,0.08)` | Light mode row dividers, section separators |
-| `hairline-strong` | `rgba(15,23,42,0.14)` | Card borders, input borders, table rules |
+| `hairline` | `rgba(28,25,23,0.09)` | Light mode row dividers, section separators |
+| `hairline-strong` | `rgba(28,25,23,0.15)` | Card borders, input borders, table rules |
 | `hairline-focus` | `#0F766E` | Focus rings — always teal |
 | `dark-hairline` | `rgba(241,245,249,0.08)` | Dark mode dividers |
 | `dark-hairline-strong` | `rgba(241,245,249,0.15)` | Dark card borders, dark input borders |
@@ -383,9 +384,10 @@ Soft radial gradients used as section openers — they set the tone for the sect
 | Token | Value | Use |
 |-------|-------|-----|
 | `ink` | `#0F172A` | All headings, emphasized body type (light mode) |
-| `ink-muted` | `#475569` | Secondary body copy, descriptions |
-| `ink-subtle` | `#94A3B8` | Captions, placeholders — **decorative only, never informational** |
-| `ink-tertiary` | `#CBD5E1` | Disabled states, footnotes |
+| `ink-muted` | `#57534E` | Secondary body copy, descriptions |
+| `ink-meta` | `#716B66` | Meta text that must still be readable |
+| `ink-subtle` | `#A8A29E` | Captions, placeholders — **decorative only, never informational** |
+| `ink-tertiary` | `#D6D3D1` | Disabled states, footnotes |
 | `ink-on-dark` | `#F1F5F9` | All text on dark canvas |
 | `ink-on-dark-muted` | `rgba(241,245,249,0.72)` | Secondary text on dark canvas |
 | `ink-on-dark-subtle` | `rgba(241,245,249,0.45)` | Captions, meta on dark canvas |
@@ -398,10 +400,27 @@ Soft radial gradients used as section openers — they set the tone for the sect
 |-------|-------|------------|-----------|
 | **Success** | `#10B981` | `#ECFDF5` | `#34D399` |
 | **Warning** | `#D97706` | `#FFFBEB` | `#FBBF24` |
-| **Critical** | `#EF4444` | `#FEF2F2` | `#F87171` |
+| **Critical** | `#DC2626` | `#FEF2F2` | `#F87171` |
 | **Info** | `#0EA5E9` | `#F0F9FF` | `#38BDF8` |
 | **Dead-Stock** | `#8B5CF6` | `#F5F3FF` | `#A78BFA` |
 | **Listed (trade)** | `#0EA5E9` | `#F0F9FF` | `#38BDF8` |
+
+**Text-safe shades.** The base green, amber and sky fail or barely pass as text on white. Use these for text and for fills behind white text:
+
+| State | Text-safe | Hover | Muted fill |
+|-------|-----------|-------|------------|
+| Success | `#047857` | `#065F46` | `#D1FAE5` |
+| Warning | `#B45309` | `#92400E` | `#FEF3C7` |
+| Info | `#0369A1` | `#075985` | `#F0F9FF` |
+| Critical | `#DC2626` | `#B91C1C` (active `#991B1B`) | `#FEE2E2` |
+
+Links are teal (`#0F766E`), never sky.
+
+**Product dark mode.** Teal fills stay `#0F766E` with white text. Text and outlines lighten: teal and links `#2DD4BF`, success `#34D399`, warning `#FBBF24`, critical `#F87171`, info `#38BDF8`, dead stock `#A78BFA`. The navy chart series becomes `#CBD5E1`.
+
+**Control outlines.** Inputs use `#8A837E` (`#64748B` in dark mode) so they reach 3:1. Hairlines are for cards and dividers only.
+
+**Disabled buttons** use `surface-4` with `ink-meta` text.
 
 ---
 
@@ -412,17 +431,17 @@ Soft radial gradients used as section openers — they set the tone for the sect
 | Series 1 | `#0F766E` | Primary metric (Teal) |
 | Series 2 | `#0EA5E9` | Secondary metric (Sky) |
 | Series 3 | `#D97706` | Alert metric (Amber) |
-| Series 4 | `#8B5CF6` | Comparison metric (Violet) |
-| Series 5 | `#10B981` | Growth metric (Green) |
-| Series 6 | `#F43F5E` | Negative/loss metric (Rose) |
+| Series 4 | `#10B981` | Growth metric (Green) |
+| Series 5 | `#DC2626` | Loss metric (Red) |
+| Series 6 | `#0F172A` | Baseline (Navy) |
 
-> Never use Series 3 (Amber) and Series 6 (Rose) as the only distinction — add icons for accessibility.
+> Colour is never the only distinction: give each series a label, pattern or legend entry. For a lone series or thin lines use the stronger shades (`#0369A1`, `#B45309`, `#047857`) to reach 3:1 on white. Dead stock keeps its own violet (`#8B5CF6`).
 
 #### Heat Map Scale (Sales Heat-Map Dashboard)
 
 | Level | Hex | Label |
 |-------|-----|-------|
-| None | `#F8FAFC` | No sales |
+| None | `#FAFAF9` | No sales |
 | Low | `#CCFBF1` | Below average |
 | Below avg | `#5EEAD4` | Moderate |
 | Average | `#0F766E` | Average |
@@ -439,27 +458,24 @@ PharmIQ uses a **three-tier typography system.** The display family carries edit
 
 #### 3.3.1 Platform Products — B2B Dashboard, Marketing, Website
 
-**DEFAULT:** When in doubt, use **Outfit + Inter**. Fraunces is reserved for display-sized hero moments (48px+). Outfit handles all headings (h1–h4), navigation, and UI labels. Inter handles all body copy, descriptions, and captions.
+**DEFAULT:** When in doubt, use **Atkinson Hyperlegible Next**. Fraunces is only for marketing headlines (32px and up) and worker-tool titles (28px and up).
 
 ```css
---font-display:  'Fraunces', 'Georgia', 'Times New Roman', serif;
---font-heading:  'Outfit', 'DM Sans', system-ui, sans-serif;
---font-body:     'Inter', system-ui, -apple-system, sans-serif;
---font-mono:     'JetBrains Mono', 'Fira Code', monospace;
+--font-display:  'Fraunces', Georgia, serif;
+--font-heading:  'Atkinson Hyperlegible Next', sans-serif;
+--font-body:     'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+--font-mono:     'Source Code Pro', Menlo, Monaco, Consolas, 'Courier New', monospace;
 ```
 
 **Google Fonts load order:**
 ```html
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600&family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
 ```
 
-**Why Fraunces?**
-Fraunces is a variable optical-size serif with no equivalent in the AU pharmacy tech space. At display sizes (48px+) with `font-optical-sizing: auto`, it reads as editorial and authoritative — the typographic equivalent of the "Expert Friend" brand voice. Its subtle quirks (notably the distinctive 'f', 'y', and 'Q') create visual interest without compromising legibility. Fraunces at 56px does for PharmIQ's hero sections what Domaine Display does for Resend — it lifts the brand above utility software.
-
-**Why Outfit?**
-Outfit's geometric construction and open apertures are clean and confident without the overused "startup sans" feeling that Space Grotesk has accumulated. Its character set handles all dashboard headings, card titles, and navigation without creating visual fatigue. Distinct from XTender's Plus Jakarta Sans and from Pharmacy Halo's typography.
+**Why Fraunces for headlines?**
+Atkinson alone reads clearly but plain. Fraunces gives marketing headlines and worker-tool titles warmth and an editorial voice. It never appears in controls, tables or dense product screens.
 
 ---
 
@@ -470,22 +486,22 @@ Outfit's geometric construction and open apertures are clean and confident witho
 | `display-xl` | Fraunces | 64px | 600 | 1.05 | −0.015em | Hero marketing headline — one per page |
 | `display-lg` | Fraunces | 48px | 600 | 1.08 | −0.012em | Section opener headlines |
 | `display-md` | Fraunces | 40px | 400 | 1.10 | −0.010em | Hero sub-headlines, large callouts |
-| `h1` | Outfit | 36px | 700 | 1.20 | −0.015em | Page titles, dashboard headings |
-| `h2` | Outfit | 28px | 700 | 1.25 | −0.012em | Section headings, card group titles |
-| `h3` | Outfit | 22px | 600 | 1.30 | −0.008em | Card headings, pricing tier names |
-| `h4` | Outfit | 18px | 600 | 1.35 | −0.005em | Sub-sections, sidebar group labels |
-| `body-lg` | Inter | 18px | 400 | 1.65 | 0 | Lead body copy, hero subheadlines |
-| `body` | Inter | 16px | 400 | 1.60 | 0 | Standard body |
-| `body-sm` | Inter | 14px | 400 | 1.50 | 0 | Card body, secondary descriptions |
-| `eyebrow` | Outfit | 12px | 600 | 1.30 | +0.06em | Section labels, category tags — positive tracking |
-| `label` | Inter | 13px | 500 | 1.40 | +0.01em | UI labels, navigation items |
-| `caption` | Inter | 12px | 400 | 1.40 | 0 | Timestamps, meta, footnotes |
-| `button-lg` | Outfit | 15px | 600 | 1.20 | 0 | Hero CTA buttons |
-| `button` | Inter | 14px | 500 | 1.20 | 0 | Standard buttons |
-| `data-xl` | Inter | 36px | 700 | 1.10 | −0.020em | Dashboard hero KPIs — tabular-nums |
-| `data-lg` | Inter | 28px | 600 | 1.15 | −0.015em | Module KPIs — tabular-nums |
-| `data` | Inter | 15px | 400 | 1.45 | 0 | Table cells, inline metrics — tabular-nums |
-| `mono` | JetBrains Mono | 13px | 400 | 1.60 | 0 | Code, PBS codes, batch numbers |
+| `h1` | Atkinson | 36px | 700 | 1.20 | 0 | Page titles, dashboard headings |
+| `h2` | Atkinson | 28px | 700 | 1.25 | 0 | Section headings, card group titles |
+| `h3` | Atkinson | 22px | 600 | 1.30 | 0 | Card headings, pricing tier names |
+| `h4` | Atkinson | 18px | 600 | 1.35 | 0 | Sub-sections, sidebar group labels |
+| `body-lg` | Atkinson | 18px | 400 | 1.65 | 0 | Lead body copy, hero subheadlines |
+| `body` | Atkinson | 16px | 400 | 1.60 | 0 | Standard body |
+| `body-sm` | Atkinson | 14px | 400 | 1.50 | 0 | Card body, secondary descriptions |
+| `eyebrow` | Atkinson | 12px | 600 | 1.30 | +0.1em | Section labels, category tags — positive tracking |
+| `label` | Atkinson | 13px | 500 | 1.40 | +0.01em | UI labels, navigation items |
+| `caption` | Atkinson | 12px | 400 | 1.40 | 0 | Timestamps, meta, footnotes |
+| `button-lg` | Atkinson | 15px | 600 | 1.20 | 0 | Hero CTA buttons |
+| `button` | Atkinson | 14px | 500 | 1.20 | 0 | Standard buttons |
+| `data-xl` | Atkinson | 36px | 700 | 1.10 | −0.020em | Dashboard hero KPIs — tabular-nums |
+| `data-lg` | Atkinson | 28px | 600 | 1.15 | −0.015em | Module KPIs — tabular-nums |
+| `data` | Atkinson | 15px | 400 | 1.45 | 0 | Table cells, inline metrics — tabular-nums |
+| `mono` | Source Code Pro | 13px | 400 | 1.60 | 0 | Code, PBS codes, batch numbers |
 
 > **Critical:** All data values (tables, charts, KPI tiles, pricing) must use `font-variant-numeric: tabular-nums` to prevent layout shift when values update.
 
@@ -495,7 +511,7 @@ Outfit's geometric construction and open apertures are clean and confident witho
   font-family: var(--font-heading);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-muted); /* or teal on dark canvas */
 }
@@ -528,26 +544,21 @@ Fraunces has three variable axes — use them intentionally:
 
 ---
 
-#### 3.3.4 Consumer / Worker Tools (Pay Checker and similar)
+#### 3.3.4 Worker Tools (Pay Checker and similar)
 
-Audience: pharmacy, retail, and hospitality workers — often young, on mobile, checking their pay. The tool must feel warm and on their side, not like employer-facing HR software.
-
-```css
---font-heading: 'Bricolage Grotesque', system-ui, sans-serif;
---font-body:    'DM Sans', system-ui, -apple-system, sans-serif;
-```
+Worker tools use the **same stack** as every other PharmIQ product: Atkinson Hyperlegible Next, with Fraunces for titles. What changes is tone and density, not typeface. See Part 4B.
 
 | Role | Font | Size | Weight |
 |------|------|------|--------|
-| App name / hero | Bricolage Grotesque | 28–32px | 800 |
-| Section headings (h2) | Bricolage Grotesque | 20px | 700 |
-| Sub-headings (h3) | Bricolage Grotesque | 18px | 600 |
-| Form labels | DM Sans | 16px | 500 |
-| Body / list text | DM Sans | 16px | 400 |
-| Button labels | DM Sans | 16px | 500 |
-| Table headers | DM Sans | 14px | 600 |
-| Table cell data | DM Sans | 14px | 400, tabular-nums |
-| Status badges / captions | DM Sans | 12px | 500 |
+| App name / hero | Fraunces | 28–32px | 700 |
+| Section headings (h2) | Atkinson | 20px | 700 |
+| Sub-headings (h3) | Atkinson | 18px | 600 |
+| Form labels | Atkinson | 16px | 500 |
+| Body / list text | Atkinson | 16px | 400 |
+| Button labels | Atkinson | 16px | 500 |
+| Table headers | Atkinson | 14px | 600 |
+| Table cell data | Atkinson | 14px | 400, tabular-nums |
+| Status badges / captions | Atkinson | 12px | 500 |
 
 ---
 
@@ -682,21 +693,21 @@ All custom icons must match Lucide's stroke weight and corner radius.
 | Decision | Default value | Token |
 |---------|--------------|-------|
 | **Page background (light mode)** | `#FFFFFF` white | `canvas` |
-| **Page background (dark sections)** | `#070E1A` deep navy | `canvas-dark` |
+| **Page background (launch canvas)** | `#070E1A` deep navy | `canvas-dark` |
 | **Primary text colour** | `#0F172A` navy | `ink` |
-| **Primary CTA button** | Teal `#0F766E`, white Outfit 600 label, 8px radius, 40px height | — |
-| **Card depth** | `surface-1` background + 1px `hairline-strong` border | — |
+| **Primary CTA button** | Teal `#0F766E`, white Atkinson 600 label, 6px radius, 36px height (44px on touch) | — |
+| **Card depth** | `surface-1` (white) background + 1px hairline border | — |
 | **Elevation mechanism** | Surface ladder → hairlines → atmospheric glows → shadows (last resort) | — |
 
 ---
 
 ### 4.1 Design Principles
 
-1. **Surface-Led Hierarchy** — Depth comes from surface lift (`canvas` → `surface-1` → `surface-2`) and hairline borders, not decorative chrome or heavy shadows. The dark canvas IS the whitespace on marketing surfaces.
+1. **Surface-Led Hierarchy** — Depth comes from surface lift (`canvas` → `surface-1` → `surface-2`) and hairline borders, not decorative chrome or heavy shadows. On marketing pages, mint and white bands do the separating.
 
 2. **Scarcity Creates Signal** — Teal earns its place through restraint. Amber creates genuine urgency because it appears rarely. Both colors lose power the moment they become decoration.
 
-3. **Data as the Hero** — Product UI screenshots and data visualisations carry the marketing page. The chrome (nav, footer, cards) is a dark frame for the content. Lead every section with something real.
+3. **Data as the Hero** — Product UI screenshots and data visualisations carry the marketing page. The chrome stays quiet around the content. Lead every section with something real.
 
 4. **Type Carries Authority** — Fraunces display headlines do the brand lift. They should be the most memorable typographic moment on the page, not background texture.
 
@@ -731,12 +742,12 @@ All custom icons must match Lucide's stroke weight and corner radius.
 | Token | Value | Use |
 |-------|-------|-----|
 | `radius-sm` | `4px` | Badges, tags, status chips |
-| `radius-md` | `8px` | **All buttons and inputs** |
+| `radius-md` | `6px` | **All buttons and inputs** |
 | `radius-lg` | `12px` | **All cards, panels, modals** |
 | `radius-xl` | `16px` | Product screenshot panels, large hero frames |
 | `radius-full` | `9999px` | Pills, avatar rings, toggle switches |
 
-**Strict radius vocabulary:** Buttons are always `radius-md` (8px). Cards are always `radius-lg` (12px). Pills are always `radius-full`. Never pill-round a CTA button — it reads as consumer/marketing, not professional infrastructure.
+**Strict radius vocabulary:** Buttons are always `radius-md` (6px). Cards are always `radius-lg` (12px). Pills are always `radius-full`. Never pill-round a CTA button — it reads as consumer/marketing, not professional infrastructure.
 
 ---
 
@@ -762,10 +773,10 @@ All custom icons must match Lucide's stroke weight and corner radius.
 #### Legacy Shadows (light mode data surfaces only)
 
 ```css
---shadow-xs: 0 1px 2px rgba(15,23,42,0.06);
---shadow-sm: 0 1px 3px rgba(15,23,42,0.10), 0 1px 2px rgba(15,23,42,0.06);
---shadow-md: 0 4px 6px rgba(15,23,42,0.07), 0 2px 4px rgba(15,23,42,0.06);
---shadow-lg: 0 10px 15px rgba(15,23,42,0.10), 0 4px 6px rgba(15,23,42,0.05);
+--shadow-xs: 0 1px 2px 0 rgba(0,0,0,0.05);
+--shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.05);
+--shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+--shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1);
 ```
 
 > Prefer hairline borders over shadows on cards. Use `shadow-sm` only on interactive cards that need hover lift. Never use shadows on the dark canvas.
@@ -780,35 +791,38 @@ Components reference the token system. All button corners are `radius-md`. All c
 
 | Component | Background | Text | Border | Height | Notes |
 |-----------|------------|------|--------|--------|-------|
-| `button-primary` | `#0F766E` (Teal) | `#FFFFFF` | none | 40px | Default CTA — Outfit 600 label |
-| `button-primary-hover` | `#0D5D5A` (Teal Dark) | `#FFFFFF` | none | 40px | |
-| `button-primary-lg` | `#0F766E` | `#FFFFFF` | none | 48px | Hero CTAs |
-| `button-secondary` | transparent | `#0F766E` | `1.5px #0F766E` | 40px | Secondary action |
-| `button-secondary-hover` | `#F0FDFA` | `#0D5D5A` | `1.5px #0D5D5A` | 40px | |
-| `button-ghost` | `surface-1` | `#475569` | `1px hairline-strong` | 40px | Tertiary action |
-| `button-ghost-hover` | `surface-2` | `#0F172A` | `1px hairline-strong` | 40px | |
-| `button-danger` | `#EF4444` | `#FFFFFF` | none | 40px | Destructive actions |
-| `button-amber` | `#D97706` | `#FFFFFF` | none | 40px | Dark hero CTA only |
+| `button-primary` | `#0F766E` (Teal) | `#FFFFFF` | none | 36px | Default CTA — Atkinson 600 label |
+| `button-primary-hover` | `#115E59` | `#FFFFFF` | none | 36px | |
+| `button-primary-lg` | `#0F766E` | `#FFFFFF` | none | 48px | Marketing hero CTAs |
+| `button-secondary` | transparent | `#0F766E` | `1.5px #0F766E` | 36px | Secondary action |
+| `button-secondary-hover` | `#F0FDFA` | `#115E59` | `1.5px #115E59` | 36px | |
+| `button-ghost` | `surface-2` | `#57534E` | `1px hairline-strong` | 36px | Tertiary action |
+| `button-ghost-hover` | `surface-3` | `#0F172A` | `1px hairline-strong` | 36px | |
+| `button-danger` | `#DC2626` | `#FFFFFF` | none | 36px | Destructive actions |
+| `button-warning` | `#B45309` | `#FFFFFF` | none | 36px | Urgent action only. Never white on `#D97706` |
 | `button-dark-primary` | `#F1F5F9` | `#070E1A` | none | 40px | Primary CTA on dark canvas |
 | `button-dark-ghost` | `dark-surface-2` | `#F1F5F9` | `1px dark-hairline-strong` | 40px | Secondary on dark canvas |
+
+On touch and handheld devices every control is at least 44px high (48px on scanner flows).
 
 ```css
 /* Example: Primary button */
 .btn-primary {
-  height: 40px;
-  padding: 0 20px;
+  height: 36px;
+  padding: 0 16px;
   background: #0F766E;
   color: #fff;
-  font-family: var(--font-heading); /* Outfit */
+  font-family: var(--font-heading); /* Atkinson */
   font-size: 14px;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: 6px;
   border: none;
   cursor: pointer;
   transition: background 150ms cubic-bezier(0.4,0,0.2,1);
 }
-.btn-primary:hover  { background: #0D5D5A; }
-.btn-primary:focus  { outline: 2px solid #0F766E; outline-offset: 2px; }
+.btn-primary:hover         { background: #115E59; }
+.btn-primary:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+@media (pointer: coarse)   { .btn-primary { min-height: 44px; } }
 ```
 
 ---
@@ -818,16 +832,16 @@ Components reference the token system. All button corners are `radius-md`. All c
 ```css
 /* Default card — light mode */
 .card {
-  background: var(--surface-1, #F8FAFC);
-  border: 1px solid rgba(15,23,42,0.14); /* hairline-strong */
+  background: var(--surface-1, #FFFFFF);
+  border: 1px solid rgba(28,25,23,0.15); /* hairline-strong */
   border-radius: 12px; /* radius-lg */
   padding: 20px; /* space-5 */
 }
 
 /* Elevated / featured card */
 .card--elevated {
-  background: var(--surface-2, #F1F5F9);
-  border: 1px solid rgba(15,23,42,0.14);
+  background: var(--surface-2, #FAFAF9);
+  border: 1px solid rgba(28,25,23,0.15);
   border-radius: 12px;
   padding: 24px;
 }
@@ -835,17 +849,16 @@ Components reference the token system. All button corners are `radius-md`. All c
 /* KPI metric card */
 .card--metric {
   background: #FFFFFF;
-  border: 1px solid rgba(15,23,42,0.14);
+  border: 1px solid rgba(28,25,23,0.15);
   border-radius: 12px;
   padding: 24px;
   border-top: 3px solid #0F766E; /* Teal top accent — earned, not decorative */
 }
 
-/* Alert card — expiry / dead-stock */
+/* Alert card — expiry / dead-stock. Tint and border, no side stripe. */
 .card--alert {
   background: #FFFBEB; /* amber-50 */
   border: 1px solid rgba(217,119,6,0.25);
-  border-left: 4px solid #D97706; /* Amber accent — functional signal */
   border-radius: 12px;
   padding: 20px;
 }
@@ -873,12 +886,12 @@ Components reference the token system. All button corners are `radius-md`. All c
 
 ```css
 .input {
-  height: 44px;
+  height: 36px; /* min-height 44px on touch */
   padding: 0 12px;
   background: #FFFFFF;
-  border: 1px solid rgba(15,23,42,0.14); /* hairline-strong */
-  border-radius: 8px; /* radius-md */
-  font-family: var(--font-body); /* Inter */
+  border: 1px solid #8A837E; /* border-control */
+  border-radius: 6px; /* radius-md */
+  font-family: var(--font-body); /* Atkinson */
   font-size: 16px; /* Never below 16px — prevents iOS zoom */
   color: #0F172A;
   transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -891,8 +904,8 @@ Components reference the token system. All button corners are `radius-md`. All c
 }
 
 .input:disabled {
-  background: var(--surface-2, #F1F5F9);
-  color: var(--ink-subtle, #94A3B8);
+  background: var(--surface-3, #F5F5F4);
+  color: var(--ink-subtle, #A8A29E);
   cursor: not-allowed;
 }
 ```
@@ -908,7 +921,7 @@ Components reference the token system. All button corners are `radius-md`. All c
   align-items: center;
   padding: 3px 8px;
   border-radius: 9999px; /* radius-full */
-  font-family: var(--font-body); /* Inter */
+  font-family: var(--font-body); /* Atkinson */
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -918,12 +931,12 @@ Components reference the token system. All button corners are `radius-md`. All c
 
 | Variant | Text Color | Background |
 |---------|-----------|-----------|
-| `badge-success` | `#10B981` | `#ECFDF5` |
+| `badge-success` | `#047857` | `#ECFDF5` |
 | `badge-warning` | `#92400E` | `#FFFBEB` |
-| `badge-critical` | `#EF4444` | `#FEF2F2` |
-| `badge-dead-stock` | `#8B5CF6` | `#F5F3FF` |
-| `badge-info` | `#0EA5E9` | `#F0F9FF` |
-| `badge-muted` | `#94A3B8` | `#F8FAFC` |
+| `badge-critical` | `#B91C1C` | `#FEF2F2` |
+| `badge-dead-stock` | `#6D28D9` | `#F5F3FF` |
+| `badge-info` | `#0369A1` | `#F0F9FF` |
+| `badge-muted` | `#57534E` | `#F5F5F4` |
 
 ---
 
@@ -937,7 +950,7 @@ Components reference the token system. All button corners are `radius-md`. All c
 │                                                                  │
 │  ◇ PharmIQ          [Collapse]                                  │
 │  ─────────────────────────────                                  │
-│  ◉ Dashboard         (active — teal left border)                │
+│  ◉ Dashboard         (active — teal-50 fill)                   │
 │  ○ Sales Heat Map                                               │
 │  ○ Dead Stock        [3] (amber badge)                          │
 │  ○ Expiry Mate                                                  │
@@ -950,12 +963,12 @@ Components reference the token system. All button corners are `radius-md`. All c
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-Active nav item: Teal `#0F766E` left border (3px), `teal-50` background (`#F0FDFA`), teal text.
+Active nav item: `teal-50` background (`#F0FDFA`), teal text and icon. No side stripe.
 
 #### Top Navigation Bar (Marketing Site)
 
 - Background: `canvas-dark` (#070E1A) with 1px `dark-hairline` bottom border
-- Logo left, nav links center (Outfit 500 14px, `ink-on-dark-muted`), CTA pair right
+- Logo left, nav links center (Atkinson 500 14px, `ink-on-dark-muted`), CTA pair right
 - Height: 60px
 - Active/hover link: `ink-on-dark` (#F1F5F9)
 - CTA primary: `button-dark-primary` (white pill on dark)
@@ -983,8 +996,8 @@ Active nav item: Teal `#0F766E` left border (3px), `teal-50` background (`#F0FDF
 
 **Chart defaults:**
 - Background: `#FFFFFF` or transparent
-- Grid lines: `#E2E8F0` (surface-3), 1px
-- Axis labels: 12px Inter, `ink-subtle` (#94A3B8)
+- Grid lines: `#E7E5E4` (surface-4), 1px
+- Axis labels: 12px Atkinson, `ink-subtle` (#A8A29E)
 - Tooltip: White card, `shadow-md`, 12px padding, `ink` text
 - Animation: 300ms ease-out on load; 150ms on update; respect `prefers-reduced-motion`
 
@@ -1009,30 +1022,20 @@ Active nav item: Teal `#0F766E` left border (3px), `teal-50` background (`#F0FDF
 1. **Clarity over decoration** — Every choice must make data easier to read.
 2. **Hierarchy through contrast** — Headings must be unmistakably different from body text.
 3. **Readable at 16px minimum** — No body text below 16px — prevents iOS zoom.
-4. **Warm but precise** — Bricolage Grotesque + DM Sans feel approachable. Tabular numerics keep data aligned.
+4. **Warm but precise** — Fraunces headings bring warmth; plain language does the rest. Tabular numerics keep data aligned.
 5. **Mobile-first** — Type scale, spacing, and touch targets designed for small screens first.
 
 ---
 
 ### Consumer Typography in Practice
 
-| Role | Font | Size | Weight |
-|------|------|------|--------|
-| App name / hero | Bricolage Grotesque | 28–32px | 800 |
-| Section headings | Bricolage Grotesque | 20px | 700 |
-| Sub-headings | Bricolage Grotesque | 18px | 600 |
-| Form labels | DM Sans | 16px | 500 |
-| Body / list text | DM Sans | 16px | 400 |
-| Button labels | DM Sans | 16px | 500 |
-| Table headers | DM Sans | 14px | 600 |
-| Table cell data | DM Sans | 14px | 400, tabular-nums |
-| Status badges | DM Sans | 12px | 500 |
+Same stack and sizes as 3.3.4. Body text never drops below 16px.
 
 ---
 
 ### Consumer Component Language
 
-**Primary CTA:** Full-width on mobile. Height 44px minimum. Teal `#0F766E`. DM Sans 16px/500.
+**Primary CTA:** Full-width on mobile. Height 44px minimum. Teal `#0F766E`. Atkinson 16px/500.
 **Form fields:** Height ≥44px. Font-size 16px. Focus ring: `#0F766E` teal 2px.
 **Status indicators:** Semantic colour + text label — never colour alone.
 
@@ -1040,19 +1043,21 @@ Active nav item: Teal `#0F766E` left border (3px), `teal-50` background (`#F0FDF
 
 ## PART 4C — MARKETING CANVAS
 
-> This section governs the dark-first marketing surface — website hero sections, landing page headers, and brand moments. The dark canvas projects premium positioning and differentiates PharmIQ from every white-background competitor in the AU pharmacy tech space.
+> This section governs website heroes, landing pages and brand moments.
 
-### The Dark Canvas System
+### Mint Bands (the default)
 
-PharmIQ's marketing site is **dark-canvas-first.** The hero and key section transitions live on `canvas-dark` (#070E1A). Product sections (features, pricing, testimonials) can live on the light canvas. The contrast between the two registers — dark for brand, light for product — creates a clear rhythm.
+Marketing pages are full-width horizontal bands alternating white, `teal-50` (`#F0FDFA`) and, for the closing call to action, `teal-100` (`#CCFBF1`). Bands separate sections; no cards, shadows or gradients are needed between them.
 
-**Why dark?**
-- Every AU pharmacy tech competitor (MedAdvisor, XTender, Pharmacy Hive, Z Software, POSWorks) uses white or light gray marketing surfaces
-- Dark canvas is the mark of infrastructure-grade software (Linear, Resend, Vercel, Stripe) — the category PharmIQ positions itself adjacent to
-- Product UI screenshots of the teal/amber dashboard glow dramatically on dark backgrounds
-- Teal and amber atmospheric glows can establish section tone in ways impossible on white
+- Headlines in Fraunces, navy. Body in Atkinson.
+- One primary teal button per band.
+- Sequences (such as three steps) are columns topped by a 1px teal rule, not cards.
+- Free vs Pro is a real comparison table on a white panel with hairline rows.
+- CSS: `.band`, `.band--mint`, `.band--mint-deep`.
 
----
+### Dark Canvas (launches only)
+
+The deep navy canvas is kept for occasional launch or campaign moments. It is not the default. When used:
 
 ### Dark Canvas Layout Principles
 
@@ -1062,7 +1067,7 @@ PharmIQ's marketing site is **dark-canvas-first.** The hero and key section tran
 
 3. **White is the loudest pixel** — On dark canvas, the `button-dark-primary` (white/light) is the highest-contrast element. There should be only one solid bright surface per viewport. If a secondary CTA is needed, use `button-dark-ghost`.
 
-4. **Fraunces display at 56px+** — Dark canvas hero headlines use `display-xl` or `display-lg` Fraunces. This is the primary brand impression moment — don't downgrade to Outfit at this scale.
+4. **Fraunces display at 56px+** — Dark canvas hero headlines use `display-xl` or `display-lg` Fraunces. This is the primary brand impression moment — don't downgrade to Atkinson at this scale.
 
 5. **The dark canvas is the negative space** — Sections don't need white space between them. The dark canvas fills the gaps. Section panels should lift onto `dark-surface-1` with hairline borders, not float on white gutters.
 
@@ -1077,13 +1082,13 @@ PharmIQ's marketing site is **dark-canvas-first.** The hero and key section tran
 │                                                                  │
 │  [Teal atmospheric glow — radial, top-center, fades ~480px]    │
 │                                                                  │
-│  EYEBROW TEXT                            ← Outfit 12px +0.06em  │
+│  EYEBROW TEXT                            ← Atkinson 12px +0.1em  │
 │                                                                  │
 │  Hero Headline in Fraunces               ← 56–64px, weight 600  │
 │  Spanning two to three lines for         ← letter-spacing -0.015em│
 │  full typographic impact.                                        │
 │                                                                  │
-│  Lead subheadline in Inter body-lg       ← 18px, ink-on-dark-muted│
+│  Lead subheadline in Atkinson body-lg       ← 18px, ink-on-dark-muted│
 │  describing the primary outcome.                                  │
 │                                                                  │
 │  [button-dark-primary]  [button-dark-ghost]                     │
@@ -1109,10 +1114,10 @@ Feature cards on dark canvas use `card--dark` (dark-surface-1 background + dark-
 │ [Teal icon]      │  │ [Teal icon]      │  │ [Teal icon]      │
 │                  │  │                  │  │                  │
 │ Feature title    │  │ Feature title    │  │ Feature title    │
-│ Outfit h3 22px   │  │ Outfit h3 22px   │  │ Outfit h3 22px   │
+│ Atkinson h3 22px   │  │ Atkinson h3 22px   │  │ Atkinson h3 22px   │
 │                  │  │                  │  │                  │
 │ Body description │  │ Body description │  │ Body description │
-│ Inter body-sm    │  │ Inter body-sm    │  │ Inter body-sm    │
+│ Atkinson body-sm    │  │ Atkinson body-sm    │  │ Atkinson body-sm    │
 └──────────────────┘  └──────────────────┘  └──────────────────┘
 ```
 
@@ -1123,20 +1128,20 @@ Feature cards on dark canvas use `card--dark` (dark-surface-1 background + dark-
 ### 5.1 Website
 
 **Structure:**
-1. **Hero** — Dark canvas. Fraunces display headline + Inter subheadline + CTA pair + product screenshot
-2. **Social proof bar** — Light surface-1. "Used by X pharmacies across Y states"
-3. **Two killer outcomes** — Dark canvas with amber glow. Lead with dead stock recovery + expiry write-offs
-4. **Problem section** — Light canvas. Relatable pain points (3 cards)
-5. **Product suite** — Dark canvas with teal glow. Dashboard, Dead-Stock, Expiry Mate (3-column cards)
-6. **How it works** — Light canvas. 3-step process (connect → analyse → act)
-7. **Pricing** — Light canvas. Free vs Pro comparison table; featured tier elevated
-8. **Testimonials** — Dark canvas. Pharmacy owner quotes (photo + name + location)
-9. **FAQ** — Light canvas. PBS integration, data security, POS compatibility
-10. **CTA footer** — Dark canvas with teal glow. "Start free today" + pharmacy trust signals
+1. **Hero** — Mint band. Fraunces headline + subheadline + CTA pair + product screenshot
+2. **Social proof bar** — White band. Real numbers only
+3. **Two killer outcomes** — Mint band. Lead with dead stock recovery + expiry write-offs
+4. **Problem section** — White band. Relatable pain points
+5. **Product suite** — Mint band. Dashboard, Dead-Stock, Expiry Mate
+6. **How it works** — White band. 3 steps under teal rules (connect → analyse → act)
+7. **Pricing** — Mint band. Free vs Pro comparison table
+8. **Testimonials** — White band. Pharmacy owner quotes (photo + name + location)
+9. **FAQ** — White band. PBS integration, data security, POS compatibility
+10. **CTA footer** — Deep mint band. "Start free today" + pharmacy trust signals
 
 **Hero copy direction:**
 - **H1 (Fraunces display-xl):** Outcome-first, specific. *"Stop losing money to dead stock and expiry write-offs."*
-- **Subheadline (Inter body-lg, ink-on-dark-muted):** *"PharmIQ connects to your POS and shows you what to fix — starting free."*
+- **Subheadline (body-lg, ink-muted):** *"PharmIQ connects to your POS and shows you what to fix — starting free."*
 - Do NOT open with "operational intelligence" or "analytics platform" — that's the second sentence
 - Extended hero line *"Turn your pharmacy's data into your pharmacy's advantage."* works for awareness contexts
 
@@ -1193,7 +1198,7 @@ Wide:    1440px → Max-width container, expanded charts
 - Background: Dark canvas (#070E1A) OR white with teal accent
 - Logo: Top-left, small icon + wordmark
 - Headline: Fraunces 600, 28–36px, white on dark OR navy on white
-- Subtext: Inter 400, 16–18px, ink-on-dark-muted OR ink-muted
+- Subtext: Atkinson 400, 16–18px, ink-on-dark-muted OR ink-muted
 - Data callout (optional): Amber pill badge with key statistic
 - Bottom: 4px Teal accent line
 
@@ -1206,8 +1211,8 @@ Wide:    1440px → Max-width container, expanded charts
 │  ◇ PharmIQ                [Nav]   │  ← Navy header bar, 60px
 ├────────────────────────────────────┤
 │                                    │
-│  [Hero: Outfit insight headline]   │  ← Teal 3px left accent bar
-│  Body paragraph in Inter 16px      │
+│  [Hero: Atkinson insight headline]   │  ← Teal 3px left accent bar
+│  Body paragraph in Atkinson 16px      │
 │                                    │
 │  ┌──────────────────────────────┐  │
 │  │  Data Insight Callout        │  │  ← Teal bg, white text
@@ -1217,17 +1222,17 @@ Wide:    1440px → Max-width container, expanded charts
 │                                    │
 │  [Section: Tip of the month]       │
 │  [Section: Product update]         │
-│  [CTA Button: Teal, Outfit label]  │
+│  [CTA Button: Teal, Atkinson label]  │
 │                                    │
 ├────────────────────────────────────┤
-│  Footer: logo | unsubscribe links  │  ← surface-1 bg, 12px Inter
+│  Footer: logo | unsubscribe links  │  ← surface-1 bg, 12px Atkinson
 └────────────────────────────────────┘
 ```
 
 **Email specs:**
 - Width: 600px (email safe)
 - Body font: system-safe stack (Arial/Helvetica fallback)
-- CTA button: 200px wide, 44px height, Teal `#0F766E`, 8px radius
+- CTA button: 200px wide, 44px height, Teal `#0F766E`, 6px radius
 - Max 2 CTAs per email
 - Plain-text version required
 
@@ -1243,9 +1248,9 @@ Wide:    1440px → Max-width container, expanded charts
 
 **Typography in decks:**
 - Title: Fraunces 600, 44–52px, white or navy
-- Section heading: Outfit 700, 32px
-- Body: Inter 400, 20px
-- Caption: Inter 400, 14px, ink-muted
+- Section heading: Atkinson 700, 32px
+- Body: Atkinson 400, 20px
+- Caption: Atkinson 400, 14px, ink-muted
 
 ---
 
@@ -1267,8 +1272,8 @@ Wide:    1440px → Max-width container, expanded charts
 ### 5.8 Internal Documentation
 
 - Header: Teal left border stripe, small logo top-right
-- Title font: Outfit 700, 24px
-- Body: Inter 400, 11pt print / 16px digital
+- Title font: Atkinson 700, 24px
+- Body: Atkinson 400, 11pt print / 16px digital
 - Tables: Teal 50 (`#F0FDFA`) header row, Navy text
 - Warning callouts: Amber left border, amber-50 background
 
@@ -1313,12 +1318,12 @@ pharmiq-template-email-v1.html
 | White on Navy `#0F172A` | 19.1:1 | AAA ✓ |
 | White on Amber `#D97706` | 2.8:1 | ✗ — do NOT use for text |
 | Navy on Amber `#D97706` | 7.0:1 | AA ✓ |
-| Text Secondary `#475569` on White | 5.9:1 | AA ✓ |
-| Text Muted `#94A3B8` on White | 2.7:1 | ✗ — decorative only |
+| Text Secondary `#57534E` on White | 7.6:1 | AA ✓ |
+| Text Muted `#A8A29E` on White | 2.5:1 | ✗ — decorative only |
 | `ink-on-dark` `#F1F5F9` on `canvas-dark` `#070E1A` | 18.2:1 | AAA ✓ |
 | `ink-on-dark-muted` on `canvas-dark` | ~13:1 | AAA ✓ |
 
-> `#94A3B8` (ink-subtle) is for captions, placeholders, and decorative labels ONLY — never for informational body text.
+> `#A8A29E` (ink-subtle) is for captions, placeholders, and decorative labels ONLY — never for informational body text.
 
 ---
 
@@ -1339,7 +1344,7 @@ pharmiq-template-email-v1.html
 **Key sector-wide gaps:**
 - 6 of 7 competitors use blue as primary — teal at `#0F766E` is unoccupied
 - No competitor uses serif display type — Fraunces is completely uncontested territory
-- All competitors use white/light marketing surfaces — dark canvas is unoccupied
+- Competitors use plain white or light grey marketing surfaces
 - "Streamline operations" and "built by pharmacists" are commodity claims — avoid both
 - No competitor leads with commercial outcomes (profit, margins, revenue per script)
 
@@ -1350,8 +1355,8 @@ pharmiq-template-email-v1.html
 1. **Deep Teal `#0F766E`** — Uncontested; distinct from Pharmacy Halo's lighter `#39C0C0`; not the default blue of every other competitor
 2. **Amber `#D97706` accent** — No competitor uses warm amber; distinctly Australian; functionally correct for urgent alerts
 3. **Fraunces display type** — Zero competitors use editorial serif display type. This single typographic choice lifts PharmIQ into the infrastructure-grade software tier visually.
-4. **Outfit for headings/UI** — Different from XTender (Plus Jakarta Sans), Pharmacy Halo, and the Space Grotesk crowd. Clean, modern, unoccupied.
-5. **Dark canvas marketing** — Every competitor is on white. PharmIQ's dark-first marketing surface projects premium, infrastructure-grade authority.
+4. **Atkinson Hyperlegible Next for screens** — Chosen so codes and strengths cannot be misread
+5. **Mint bands for marketing** — Calm, recognisably teal pages without stock card grids
 6. **Commercial-first voice** — Every competitor leads with operations/admin/compliance; PharmIQ leads with margin and revenue outcomes
 7. **Data-forward hero design** — Dashboards shown as hero imagery; the product is the visual proof
 8. **Free tier prominently featured** — No competitor offers or prominently features a free analytics tier
@@ -1362,32 +1367,33 @@ pharmiq-template-email-v1.html
 
 ### Do
 
-- Use `canvas-dark` (#070E1A) as the marketing hero anchor — dark-canvas-first is the signal
-- Reserve Fraunces for hero moments (48px+) only. Outfit handles all sub-hero headings.
-- Use the four-step surface ladder for hierarchy — both light and dark. Avoid skipping levels.
+- Build marketing pages from mint and white bands; keep the dark canvas for launches
+- Reserve Fraunces for marketing headlines and worker-tool titles. Atkinson handles everything else.
+- Use the surface ladder for hierarchy — both light and dark. Avoid skipping levels.
 - Apply `hairline-strong` borders to cards instead of drop shadows where possible
 - Treat atmospheric glows as section-level — one per section, never two in the same viewport
-- Keep `eyebrow` text in Outfit 600, uppercase, `+0.06em` tracking — it's the only positive tracking in the system
+- Keep `eyebrow` text in Atkinson 600, uppercase, `+0.1em` tracking — it's the only positive tracking in the system
 - Apply aggressive negative tracking to Fraunces display (`-0.015em` at 64px)
 - Reserve amber for functional urgency. If amber appears and nothing is urgent, remove it.
 - Use `font-variant-numeric: tabular-nums` on every data value — no exceptions
 - Lead marketing sections with product UI screenshots. The dashboard IS the hero.
-- Set button corner radius to 8px (radius-md) — not pill-rounded, not square
+- Set button corner radius to 6px (radius-md) — not pill-rounded, not square
 
 ### Don't
 
 - Don't use Space Grotesk — it is overused in the startup-SaaS space and XTender has made it a sector signal
 - Don't use atmospheric glows as solid card backgrounds or button fills
-- Don't use both Fraunces and Outfit as display text in the same hero — Fraunces leads, Outfit supports
+- Don't use Fraunces in controls, tables or dense product screens
 - Don't use amber decoratively. If more than one amber element appears in the same viewport at rest, reduce.
 - Don't add drop shadows to cards on the dark canvas — hairline borders only
-- Don't use `ink-subtle` (#94A3B8) for informational text — it fails AA contrast on white
+- Don't use `ink-subtle` (#A8A29E) for informational text — it fails AA contrast on white
 - Don't use `#000000` true black as the dark canvas — `canvas-dark` (#070E1A) has the subtle navy tint that's on-brand
 - Don't loosen Fraunces `line-height` past 1.10 at display sizes — tight stacking is structural
 - Don't introduce a third brand accent (no purple, pink, or bright green in the marketing chrome)
 - Don't use white on amber (`#D97706`) for text — contrast fails at 2.8:1
-- Don't pill-round primary CTA buttons — `radius-md` (8px) reads as professional infrastructure, not consumer app
-- Don't use Bricolage Grotesque/DM Sans outside consumer worker tools (Pay Checker)
+- Don't pill-round primary CTA buttons — `radius-md` (6px) reads as professional infrastructure, not consumer app
+- Don't introduce extra typefaces for a single tool — every PharmIQ product uses Atkinson Hyperlegible Next, Fraunces and Source Code Pro
+- Don't use side-stripe accent borders, nested cards or gradient text in product UI
 
 ---
 
@@ -1420,10 +1426,14 @@ pharmiq-template-email-v1.html
 
 ### Touch Targets
 
-- All CTA buttons: ≥40px height on desktop, ≥44px on mobile
+- All buttons: 36px height on desktop, ≥44px on touch (48px on scanner flows)
 - Navigation items: ≥44px tap target
-- Form inputs: ≥44px height on mobile, 40px on desktop
+- Form inputs: ≥44px height on touch, 36px on desktop
 - Icon-only actions: 44×44px minimum with visible label
+
+### Handheld Tables
+
+On phones and PDT screens, stack each table row as a labelled block. Do not rely on sideways scrolling to reach values.
 
 ### Collapsing Strategy
 
@@ -1439,6 +1449,8 @@ pharmiq-template-email-v1.html
 
 | Version | Date | Changes |
 |---------|------|---------|
+| 2.2 | December 2026 | Atkinson Hyperlegible Next replaces Outfit and Inter; Fraunces narrowed to marketing headlines and worker-tool titles. Warm greys replace blue-greys in light mode. Mint bands become the default marketing style; dark canvas kept for launches. Handheld tables stack. Logo wordmark unchanged. |
+| 2.1 | December 2026 | Aligned with the shipped date-management-app: surface ladder starts at white, error red `#DC2626`, Source Code Pro, 6px control radius, 36px controls (44px on touch), neutral shadows, text-safe state shades, chart series order. One type stack for all tools (Bricolage Grotesque and DM Sans retired). Removed side-stripe accents. Added Opportunity Calculator. Added the drop-in kit (README, templates, setup script). |
 | 2.0 | May 2026 | Major design system upgrade informed by analysis of Linear, Resend, and Mintlify design systems. Replaced Space Grotesk with Fraunces (display) + Outfit (headings/UI). Added surface ladder (4-step light + 4-step dark). Added hairline border token system replacing shadow-first approach. Added atmospheric glow system (teal-glow, amber-glow) for dark canvas. Added `canvas-dark` (#070E1A) as primary marketing surface. Expanded scarcity rules for teal and amber. Added eyebrow text specification. Added full letter-spacing tokens across all type sizes. Added Part 4C Marketing Canvas. Added Part 8 Do's and Don'ts. Added Part 9 Responsive Behavior. Updated logo to reference Outfit 700 wordmark. Updated PART 7 competitive differentiation to reflect new typography differentiators. |
 | 1.2 | March 2026 | Applied advisor review recommendations. Fixed Quick Reference. Revised 1.5 positioning. Added tagline placement rules. Added 1.7 Product Naming Hierarchy. Added 2.0 Voice Quick Guide. Added 2.6 Customer Story Archetypes. Added Amber Usage Restraint guidance. Added typography DEFAULT callout. Added 4.0 "When in Doubt" defaults. Updated 5.1 website hero direction. |
 | 1.1 | March 2026 | Added two-tier typography system (Space Grotesk/Inter for B2B platform; Bricolage Grotesque/DM Sans for consumer/worker tools). Added Part 4B: Consumer Product Design Context. |
