@@ -4,9 +4,20 @@ import * as React from 'react';
 
 import { cn } from '../../lib/utils';
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+function Table({
+  className,
+  scrollLabel,
+  ...props
+}: React.ComponentProps<'table'> & { scrollLabel?: string }) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    // Tables with nothing focusable inside need a named tab stop so keyboard users can scroll them.
+    <div
+      data-slot="table-container"
+      tabIndex={scrollLabel ? 0 : undefined}
+      role={scrollLabel ? 'region' : undefined}
+      aria-label={scrollLabel}
+      className="relative w-full overflow-x-auto"
+    >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}
@@ -45,7 +56,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'hover:bg-semantic-surface-2 data-[state=selected]:bg-semantic-surface-3 border-b transition-colors',
+        'hover:bg-semantic-surface-2 data-[state=selected]:bg-semantic-surface-3 border-b border-hairline transition-colors',
         className,
       )}
       {...props}

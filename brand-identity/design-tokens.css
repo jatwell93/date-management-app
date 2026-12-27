@@ -1,6 +1,6 @@
 /**
  * PharmIQ Design Tokens — CSS Custom Properties
- * Generated from design-tokens.json v2.0.0
+ * Matches design-tokens.json v2.2.0 (values as shipped in date-management-app)
  *
  * Usage: import this file before all component stylesheets.
  * Use semantic tokens in components (never raw hex values).
@@ -10,47 +10,44 @@
  *          font-family: var(--font-display);
  *
  * Font load (add to <head>):
- * <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600&family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+ * <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
  */
 
 :root {
   /* ─────────────────────────────────────────
      TYPOGRAPHY — FONT FAMILIES
   ───────────────────────────────────────── */
-  --font-display:  'Fraunces', 'Georgia', 'Times New Roman', serif;
-  --font-heading:  'Outfit', 'DM Sans', system-ui, sans-serif;
-  --font-body:     'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono:     'JetBrains Mono', 'Fira Code', monospace;
-
-  /* Consumer/worker tools only (Pay Checker) */
-  --font-consumer-heading: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-consumer-body:    'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-display:  'Fraunces', Georgia, serif;
+  --font-heading:  'Atkinson Hyperlegible Next', sans-serif;
+  --font-body:     'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:     'Source Code Pro', Menlo, Monaco, Consolas, 'Courier New', monospace;
+  --font-code:     var(--font-mono);
 
   /* ─────────────────────────────────────────
      TYPOGRAPHY — FONT SIZES
      Strict lane: Fraunces = display 48px+
-                  Outfit = headings, labels, eyebrow
-                  Inter = body, captions, buttons
+                  Atkinson = headings, labels, eyebrow
+                  Atkinson = body, captions, buttons
   ───────────────────────────────────────── */
   --text-display-xl: 64px;   /* Fraunces — hero headline. One per page. */
   --text-display-lg: 48px;   /* Fraunces — section opener */
   --text-display-md: 40px;   /* Fraunces — large callout */
-  --text-h1:         36px;   /* Outfit */
-  --text-h2:         28px;   /* Outfit */
-  --text-h3:         22px;   /* Outfit */
-  --text-h4:         18px;   /* Outfit */
-  --text-body-lg:    18px;   /* Inter — lead body */
-  --text-body:       16px;   /* Inter — standard body / minimum on mobile */
-  --text-body-sm:    14px;   /* Inter — secondary body */
-  --text-eyebrow:    12px;   /* Outfit 600 uppercase +tracking */
-  --text-label:      13px;   /* Inter 500 */
-  --text-caption:    12px;   /* Inter */
-  --text-button-lg:  15px;   /* Outfit — hero CTAs */
-  --text-button:     14px;   /* Inter 500 — standard buttons */
-  --text-data-xl:    36px;   /* Inter 700 tabular-nums — hero KPIs */
-  --text-data-lg:    28px;   /* Inter 600 tabular-nums — module KPIs */
-  --text-data:       15px;   /* Inter tabular-nums — table cells */
-  --text-mono:       13px;   /* JetBrains Mono */
+  --text-h1:         36px;   /* Atkinson */
+  --text-h2:         28px;   /* Atkinson */
+  --text-h3:         22px;   /* Atkinson */
+  --text-h4:         18px;   /* Atkinson */
+  --text-body-lg:    18px;   /* Atkinson — lead body */
+  --text-body:       16px;   /* Atkinson — standard body / minimum on mobile */
+  --text-body-sm:    14px;   /* Atkinson — secondary body */
+  --text-eyebrow:    12px;   /* Atkinson 600 uppercase +tracking */
+  --text-label:      13px;   /* Atkinson 500 */
+  --text-caption:    12px;   /* Atkinson */
+  --text-button-lg:  15px;   /* Atkinson — hero CTAs */
+  --text-button:     14px;   /* Atkinson 500 — standard buttons */
+  --text-data-xl:    36px;   /* Atkinson 700 tabular-nums — hero KPIs */
+  --text-data-lg:    28px;   /* Atkinson 600 tabular-nums — module KPIs */
+  --text-data:       15px;   /* Atkinson tabular-nums — table cells */
+  --text-mono:       13px;   /* Source Code Pro */
 
   /* ─────────────────────────────────────────
      TYPOGRAPHY — LETTER SPACING
@@ -59,13 +56,13 @@
   --tracking-display-xl: -0.015em; /* Fraunces 64px */
   --tracking-display-lg: -0.012em; /* Fraunces 48px */
   --tracking-display-md: -0.010em; /* Fraunces 40px */
-  --tracking-h1:         -0.015em; /* Outfit 36px */
-  --tracking-h2:         -0.012em; /* Outfit 28px */
-  --tracking-h3:         -0.008em; /* Outfit 22px */
-  --tracking-h4:         -0.005em; /* Outfit 18px */
+  --tracking-h1:         0; /* Atkinson 36px */
+  --tracking-h2:         0; /* Atkinson 28px */
+  --tracking-h3:         0; /* Atkinson 22px */
+  --tracking-h4:         0; /* Atkinson 18px */
   --tracking-body:        0;
   --tracking-label:       0.01em;
-  --tracking-eyebrow:     0.06em;  /* Positive — marks it as taxonomy */
+  --tracking-eyebrow:     0.1em;   /* Positive — marks it as taxonomy */
   --tracking-caption:     0;
 
   /* ─────────────────────────────────────────
@@ -97,7 +94,7 @@
   ───────────────────────────────────────── */
   --color-teal:         #0F766E;
   --color-teal-light:   #14B8A6;
-  --color-teal-dark:    #0D5D5A;
+  --color-teal-dark:    #115E59;
   --color-teal-50:      #F0FDFA;
   --color-teal-100:     #CCFBF1;
 
@@ -111,9 +108,10 @@
      Depth via lift, not shadows.
   ───────────────────────────────────────── */
   --canvas:     #FFFFFF;   /* Level 0 — page background */
-  --surface-1:  #F8FAFC;  /* Level 1 — cards, sidebars */
-  --surface-2:  #F1F5F9;  /* Level 2 — elevated cards, hover */
-  --surface-3:  #E2E8F0;  /* Level 3 — chips, deep hierarchy */
+  --surface-1:  #FFFFFF;  /* Level 1 — cards, sidebars (with a hairline) */
+  --surface-2:  #FAFAF9;  /* Level 2 — elevated cards, hover */
+  --surface-3:  #F5F5F4;  /* Level 3 — chips, deep hierarchy */
+  --surface-4:  #E7E5E4;   /* Level 4 — strong fills, disabled controls */
 
   /* ─────────────────────────────────────────
      SURFACE LADDER — DARK CANVAS (Marketing)
@@ -122,16 +120,17 @@
   --canvas-dark:     #070E1A;  /* Level 0 — marketing hero anchor */
   --dark-surface-1:  #0F172A;  /* Level 1 — cards on dark (PharmIQ Navy) */
   --dark-surface-2:  #1E293B;  /* Level 2 — feature cards, pricing */
-  --dark-surface-3:  #273549;  /* Level 3 — further elevated */
-  --dark-surface-4:  #334155;  /* Level 4 — highest elevation */
+  --dark-surface-3:  #334155;  /* Level 3 — further elevated */
+  --dark-surface-4:  #475569;  /* Level 4 — highest elevation */
 
   /* ─────────────────────────────────────────
      HAIRLINE BORDERS
      Replace solid border colors with translucent values.
   ───────────────────────────────────────── */
-  --hairline:        rgba(15,23,42,0.08);   /* Light mode row dividers */
-  --hairline-strong: rgba(15,23,42,0.14);   /* Light mode card/input borders */
+  --hairline:        rgba(28,25,23,0.09);   /* Light mode row dividers */
+  --hairline-strong: rgba(28,25,23,0.15);   /* Light mode card/input borders */
   --hairline-focus:  #0F766E;               /* Focus rings — always teal */
+  --border-control:  #8A837E;               /* Input outlines: 3:1 against the page */
 
   --dark-hairline:        rgba(241,245,249,0.08);  /* Dark mode dividers */
   --dark-hairline-strong: rgba(241,245,249,0.15);  /* Dark mode card borders */
@@ -149,9 +148,10 @@
      INK (TEXT) HIERARCHY
   ───────────────────────────────────────── */
   --ink:              #0F172A;               /* Headings, primary text — light mode */
-  --ink-muted:        #475569;               /* Secondary body copy */
-  --ink-subtle:       #94A3B8;               /* Captions, decorative only — NEVER informational */
-  --ink-tertiary:     #CBD5E1;               /* Disabled, footnotes */
+  --ink-muted:        #57534E;               /* Secondary body copy */
+  --ink-subtle:       #A8A29E;               /* Captions, decorative only — NEVER informational */
+  --ink-tertiary:     #D6D3D1;               /* Disabled, footnotes */
+  --ink-meta:         #716B66;               /* Meta text that must still be readable */
 
   --ink-on-dark:      #F1F5F9;               /* All text on dark canvas */
   --ink-on-dark-muted: rgba(241,245,249,0.72); /* Secondary on dark canvas */
@@ -168,7 +168,7 @@
   --color-warning-bg:   #FFFBEB;
   --color-warning-dark: #FBBF24;
 
-  --color-critical:     #EF4444;
+  --color-critical:     #DC2626;
   --color-critical-bg:  #FEF2F2;
   --color-critical-dark: #F87171;
 
@@ -181,18 +181,46 @@
   --color-dead-stock-dark: #A78BFA;
 
   /* ─────────────────────────────────────────
+     ACTION STATES
+     "strong" is the text-safe / white-text-safe shade. The base amber,
+     green and sky fail or barely pass as text on white.
+  ───────────────────────────────────────── */
+  --color-link:               #0F766E;  /* Links are teal, never sky */
+  --color-teal-text:          #0F766E;  /* Teal used as text or outline */
+  /* Status text on its own tint. Dark mode lightens these. */
+  --color-success-text:       #047857;
+  --color-warning-text:       #92400E;
+  --color-critical-text:      #B91C1C;
+  --color-info-text:          #0369A1;
+  --color-dead-stock-text:    #6D28D9;
+  --color-teal-hover:         #115E59;
+  --color-teal-active:        #134E4A;
+  --color-success-strong:     #047857;
+  --color-success-muted:      #D1FAE5;
+  --color-warning-strong:     #B45309;
+  --color-warning-muted:      #FEF3C7;
+  --color-critical-hover:     #B91C1C;
+  --color-critical-active:    #991B1B;
+  --color-critical-muted:     #FEE2E2;
+  --color-info-strong:        #0369A1;
+  --color-info-strong-hover:  #075985;
+
+  /* ─────────────────────────────────────────
      CHART / DATA VIZ PALETTE
   ───────────────────────────────────────── */
   --chart-1:      #0F766E;
   --chart-2:      #0EA5E9;
   --chart-3:      #D97706;
-  --chart-4:      #8B5CF6;
-  --chart-5:      #10B981;
-  --chart-6:      #F43F5E;
-  --chart-grid:   #E2E8F0;
-  --chart-axis:   #94A3B8;
+  --chart-4:      #10B981;
+  --chart-5:      #DC2626;
+  --chart-6:      #0F172A;
+  --chart-2-strong: #0369A1;  /* Use -strong for a lone series or thin lines */
+  --chart-3-strong: #B45309;
+  --chart-4-strong: #047857;
+  --chart-grid:   #E7E5E4;
+  --chart-axis:   #A8A29E;
 
-  --heatmap-0:    #F8FAFC;
+  --heatmap-0:    #FAFAF9;
   --heatmap-1:    #CCFBF1;
   --heatmap-2:    #5EEAD4;
   --heatmap-3:    #0F766E;
@@ -219,7 +247,7 @@
      Strict vocabulary: md=buttons, lg=cards, full=pills
   ───────────────────────────────────────── */
   --radius-sm:    4px;     /* Badges, tags */
-  --radius-md:    8px;     /* ALL buttons and inputs */
+  --radius-md:    6px;     /* ALL buttons and inputs */
   --radius-lg:    12px;    /* ALL cards, panels, modals */
   --radius-xl:    16px;    /* Product screenshots, large hero frames */
   --radius-full:  9999px;  /* Pills, avatars — NEVER for CTA buttons */
@@ -229,15 +257,15 @@
      Prefer hairline borders. Use shadows only for interactive lift on light mode.
   ───────────────────────────────────────── */
   --shadow-none: none;
-  --shadow-xs:   0 1px 2px rgba(15,23,42,0.06);
-  --shadow-sm:   0 1px 3px rgba(15,23,42,0.10), 0 1px 2px rgba(15,23,42,0.06);
-  --shadow-md:   0 4px 6px rgba(15,23,42,0.07), 0 2px 4px rgba(15,23,42,0.06);
-  --shadow-lg:   0 10px 15px rgba(15,23,42,0.10), 0 4px 6px rgba(15,23,42,0.05);
-  --shadow-xl:   0 20px 25px rgba(15,23,42,0.10), 0 8px 10px rgba(15,23,42,0.04);
+  --shadow-xs:   0 1px 2px 0 rgba(0,0,0,0.05);
+  --shadow-sm:   0 1px 2px 0 rgba(0,0,0,0.05);
+  --shadow-md:   0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+  --shadow-lg:   0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1);
+  --shadow-xl:   0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1);
 
   /* Focus rings */
   --focus-ring-teal:  0 0 0 3px rgba(15,118,110,0.15);
-  --focus-ring-error: 0 0 0 3px rgba(239,68,68,0.15);
+  --focus-ring-error: 0 0 0 3px rgba(220,38,38,0.15);
 
   /* ─────────────────────────────────────────
      ANIMATION
@@ -281,43 +309,73 @@
   --surface-1:   var(--dark-surface-1);
   --surface-2:   var(--dark-surface-2);
   --surface-3:   var(--dark-surface-3);
+  --surface-4:   var(--dark-surface-4);
   --hairline:        var(--dark-hairline);
   --hairline-strong: var(--dark-hairline-strong);
   --ink:              var(--ink-on-dark);
   --ink-muted:        var(--ink-on-dark-muted);
   --ink-subtle:       var(--ink-on-dark-subtle);
+  --ink-meta:         var(--ink-on-dark-muted);
 }
+
+/* ─────────────────────────────────────────
+   MARKETING BANDS (the default marketing style)
+   Full width, alternating white and mint. No cards or shadows between them.
+───────────────────────────────────────── */
+.band            { padding: var(--space-24) 0; background: var(--canvas); }
+.band--mint      { background: var(--color-teal-50); }
+.band--mint-deep { background: var(--color-teal-100); }
+.band--mint .btn--secondary:hover { background: var(--color-teal-100); }
 
 /* ─────────────────────────────────────────
    DASHBOARD DARK MODE (.dark on <html>/<body>)
 ───────────────────────────────────────── */
 .dark {
   --canvas:     #0F172A;
-  --surface-1:  #1E293B;
-  --surface-2:  #273549;
+  --surface-1:  #0F172A;
+  --surface-2:  #1E293B;
   --surface-3:  #334155;
+  --surface-4:  #475569;
 
   --hairline:        rgba(241,245,249,0.08);
   --hairline-strong: rgba(241,245,249,0.15);
 
   --ink:              #F1F5F9;
-  --ink-muted:        #94A3B8;
+  --ink-muted:        #CBD5E1;
+  --ink-meta:         #A3B1C4;
   --ink-subtle:       #64748B;
   --ink-tertiary:     #475569;
 
-  --color-teal:       #14B8A6;
+  --shadow-sm:  0 1px 3px rgba(0,0,0,0.30), 0 1px 2px rgba(0,0,0,0.25);
+  --shadow-md:  0 4px 6px rgba(0,0,0,0.25), 0 2px 4px rgba(0,0,0,0.20);
+  --shadow-lg:  0 10px 15px rgba(0,0,0,0.30), 0 4px 6px rgba(0,0,0,0.20);
+}
+
+/* Action, status and chart colours shared by both dark themes */
+.dark,
+.dark-canvas {
+  --color-link:          #2DD4BF;
+  --color-teal-text:     #2DD4BF;
+  --hairline-focus:      #2DD4BF;
+  --border-control:      #64748B;
+
+  --color-success-text:     #34D399;
+  --color-warning-text:     #FBBF24;
+  --color-critical-text:    #F87171;
+  --color-info-text:        #38BDF8;
+  --color-dead-stock-text:  #A78BFA;
+
+  --chart-6:     #CBD5E1;
+  --chart-grid:  #334155;
+
   --color-teal-50:    rgba(20,184,166,0.10);
   --color-teal-100:   rgba(20,184,166,0.20);
 
   --color-success-bg:    rgba(16,185,129,0.12);
   --color-warning-bg:    rgba(217,119,6,0.12);
-  --color-critical-bg:   rgba(239,68,68,0.12);
+  --color-critical-bg:   rgba(220,38,38,0.12);
   --color-info-bg:       rgba(14,165,233,0.12);
   --color-dead-stock-bg: rgba(139,92,246,0.12);
-
-  --shadow-sm:  0 1px 3px rgba(0,0,0,0.30), 0 1px 2px rgba(0,0,0,0.25);
-  --shadow-md:  0 4px 6px rgba(0,0,0,0.25), 0 2px 4px rgba(0,0,0,0.20);
-  --shadow-lg:  0 10px 15px rgba(0,0,0,0.30), 0 4px 6px rgba(0,0,0,0.20);
 }
 
 /* ─────────────────────────────────────────
@@ -411,7 +469,7 @@ td.numeric,
 }
 
 /* ─────────────────────────────────────────
-   EYEBROW TEXT (Outfit — positive tracking)
+   EYEBROW TEXT (Atkinson — positive tracking)
 ───────────────────────────────────────── */
 .eyebrow {
   font-family: var(--font-heading);
@@ -453,9 +511,8 @@ td.numeric,
 }
 
 .card--alert {
-  background: var(--color-amber-50);
+  background: var(--color-warning-bg);
   border: 1px solid rgba(217,119,6,0.25);
-  border-left: 4px solid var(--color-amber);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
 }
@@ -481,8 +538,8 @@ td.numeric,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
-  padding: 0 var(--space-5);
+  height: 36px;
+  padding: 0 var(--space-4);
   font-family: var(--font-body);
   font-size: var(--text-button);
   font-weight: var(--weight-medium);
@@ -503,10 +560,10 @@ td.numeric,
 .btn--primary {
   background: var(--color-teal);
   color: #FFFFFF;
-  font-family: var(--font-heading); /* Outfit label */
+  font-family: var(--font-heading); /* Atkinson label */
   font-weight: var(--weight-semibold);
 }
-.btn--primary:hover { background: var(--color-teal-dark); }
+.btn--primary:hover { background: var(--color-teal-hover); }
 
 .btn--primary-lg {
   height: 48px;
@@ -517,21 +574,21 @@ td.numeric,
   font-family: var(--font-heading);
   font-weight: var(--weight-semibold);
 }
-.btn--primary-lg:hover { background: var(--color-teal-dark); }
+.btn--primary-lg:hover { background: var(--color-teal-hover); }
 
 .btn--secondary {
   background: transparent;
-  color: var(--color-teal);
-  border: 1.5px solid var(--color-teal);
+  color: var(--color-teal-text);
+  border: 1.5px solid var(--color-teal-text);
 }
 .btn--secondary:hover { background: var(--color-teal-50); }
 
 .btn--ghost {
-  background: var(--surface-1);
+  background: var(--surface-2);
   color: var(--ink-muted);
   border: 1px solid var(--hairline-strong);
 }
-.btn--ghost:hover { background: var(--surface-2); color: var(--ink); }
+.btn--ghost:hover { background: var(--surface-3); color: var(--ink); }
 
 /* Dark canvas buttons */
 .btn--dark-primary {
@@ -553,10 +610,10 @@ td.numeric,
    FORM INPUTS
 ───────────────────────────────────────── */
 .input {
-  height: 44px;
+  height: 36px;
   padding: 0 12px;
   background: var(--canvas);
-  border: 1px solid var(--hairline-strong);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   font-family: var(--font-body);
   font-size: var(--text-body); /* 16px — prevents iOS zoom */
@@ -565,6 +622,8 @@ td.numeric,
               box-shadow var(--duration-fast) var(--ease-standard);
 }
 
+.input::placeholder { color: var(--ink-meta); }
+
 .input:focus {
   border-color: var(--hairline-focus);
   box-shadow: var(--focus-ring-teal);
@@ -572,9 +631,26 @@ td.numeric,
 }
 
 .input:disabled {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--ink-subtle);
   cursor: not-allowed;
+}
+
+/* Disabled. Keep last so it beats every variant and hover rule. */
+.btn:disabled,
+.btn:disabled:hover,
+.btn[aria-disabled='true'],
+.btn[aria-disabled='true']:hover {
+  background: var(--surface-4);
+  border-color: transparent;
+  color: var(--ink-meta);
+  cursor: not-allowed;
+}
+
+/* Touch and handheld devices get full-size targets */
+@media (pointer: coarse) {
+  .btn,
+  .input { min-height: 44px; }
 }
 
 /* ─────────────────────────────────────────
@@ -592,9 +668,9 @@ td.numeric,
   white-space: nowrap;
 }
 
-.badge--success    { background: var(--color-success-bg);    color: #10B981; }
-.badge--warning    { background: var(--color-warning-bg);    color: var(--color-amber-dark); }
-.badge--critical   { background: var(--color-critical-bg);   color: var(--color-critical); }
-.badge--dead-stock { background: var(--color-dead-stock-bg); color: var(--color-dead-stock); }
-.badge--info       { background: var(--color-info-bg);       color: var(--color-info); }
-.badge--muted      { background: var(--surface-1);           color: var(--ink-subtle); }
+.badge--success    { background: var(--color-success-bg);    color: var(--color-success-text); }
+.badge--warning    { background: var(--color-warning-bg);    color: var(--color-warning-text); }
+.badge--critical   { background: var(--color-critical-bg);   color: var(--color-critical-text); }
+.badge--dead-stock { background: var(--color-dead-stock-bg); color: var(--color-dead-stock-text); }
+.badge--info       { background: var(--color-info-bg);       color: var(--color-info-text); }
+.badge--muted      { background: var(--surface-3);           color: var(--ink-muted); }

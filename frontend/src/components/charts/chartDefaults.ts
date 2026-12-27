@@ -5,12 +5,12 @@ import type { Chart } from 'chart.js';
 import { semanticText } from '../../theme/semantic-tokens';
 
 export const CHART_FONT_FAMILY =
-  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+  "'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 export const CHART_FONT_SIZE = 14;
-/** Tick, legend and title ink: text-secondary #475569 (7.6:1 on white). */
+/** Tick, legend and title ink: text-secondary #57534E (7.6:1 on white). */
 export const CHART_TEXT_COLOR = semanticText.light.secondary;
 /** Grid and axis lines: the brand hairline. */
-export const CHART_GRID_COLOR = 'rgba(15, 23, 42, 0.08)';
+export const CHART_GRID_COLOR = 'rgba(28, 25, 23, 0.09)';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 

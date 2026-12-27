@@ -189,7 +189,7 @@ describe('App navigation', () => {
 
     render(<App />);
 
-    expect(screen.getByRole('navigation')).toHaveClass('bg-semantic-primary');
+    expect(screen.getByRole('navigation')).toHaveClass('bg-semantic-surface-1');
     expect(screen.getByTestId('app-nav-shell-row')).toHaveClass('min-h-20');
 
     const primaryItems = screen.getAllByTestId('desktop-primary-nav-item');

@@ -374,7 +374,7 @@ export function ProductsPage({ token }: ProductsPageProps) {
   );
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-4">
+    <div className="mx-auto max-w-4xl space-y-4 p-4">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -403,7 +403,7 @@ export function ProductsPage({ token }: ProductsPageProps) {
           ) : null}
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }
 

@@ -29,9 +29,23 @@ module.exports = {
     extend: {
       fontFamily: {
         display: ["'Fraunces'", 'Georgia', 'serif'],
-        heading: ["'Outfit'", "'Inter'", 'sans-serif'],
-        body: ["'Inter'", '-apple-system', 'BlinkMacSystemFont', "'Segoe UI'", 'sans-serif'],
-        eyebrow: ["'Outfit'", "'Inter'", 'sans-serif'],
+        heading: ["'Atkinson Hyperlegible Next'", 'sans-serif'],
+        body: [
+          "'Atkinson Hyperlegible Next'",
+          '-apple-system',
+          'BlinkMacSystemFont',
+          "'Segoe UI'",
+          'sans-serif',
+        ],
+        eyebrow: ["'Atkinson Hyperlegible Next'", 'sans-serif'],
+        sans: [
+          "'Atkinson Hyperlegible Next'",
+          '-apple-system',
+          'BlinkMacSystemFont',
+          "'Segoe UI'",
+          'sans-serif',
+        ],
+        mono: ["'Source Code Pro'", 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       colors: {
         border: 'hsl(var(--border))',
@@ -122,7 +136,7 @@ module.exports = {
           hover: '#B91C1C',
           active: '#991B1B',
           muted: '#FEE2E2',
-          'muted-foreground': '#991B1B',
+          'muted-foreground': '#B91C1C',
         },
         'semantic-surface': {
           1: 'var(--surface-1)',

@@ -4,29 +4,21 @@
  */
 
 /* ── Brand Fonts (self-hosted via @fontsource, font-display: swap) ── */
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/inter/700.css';
-@import '@fontsource/outfit/400.css';
-@import '@fontsource/outfit/500.css';
-@import '@fontsource/outfit/600.css';
-@import '@fontsource/outfit/700.css';
+@import '@fontsource/atkinson-hyperlegible-next/400.css';
+@import '@fontsource/atkinson-hyperlegible-next/500.css';
+@import '@fontsource/atkinson-hyperlegible-next/600.css';
+@import '@fontsource/atkinson-hyperlegible-next/700.css';
+@import '@fontsource/fraunces/600.css';
 @import '@fontsource/fraunces/700.css';
+@import '@fontsource/source-code-pro/400.css';
+@import '@fontsource/source-code-pro/500.css';
 
 @import './theme/design-tokens.css' layer(tokens);
 
 /* ── Brand Typography Base ────────────────────────────────── */
 @layer base {
   body {
-    font-family: var(
-      --font-body,
-      'Inter',
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      sans-serif
-    );
+    font-family: var(--font-body);
   }
 
   h1,
@@ -35,7 +27,12 @@
   h4,
   h5,
   h6 {
-    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-family: var(--font-heading);
+  }
+
+  /* Brand icon stroke. CSS beats Lucide's stroke-width attribute. */
+  .lucide {
+    stroke-width: 1.5;
   }
 }
 
@@ -176,32 +173,34 @@
   /* shadcn/ui HSL tokens */
   --background: 0 0% 100%;
   --foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96.1%;
-  /* 40% L: 5.6:1 on --muted (#F1F5F9). 46.9% was 4.3:1 and failed AA. */
-  --muted-foreground: 215.4 16.3% 40%;
+  --muted: 60 4.8% 95.9%;
+  /* #57534E: 7:1 on --muted (#F5F5F4). */
+  --muted-foreground: 33.3 5.5% 32.4%;
   --popover: 0 0% 100%;
   --popover-foreground: 222.2 47.4% 11.2%;
   --card: 0 0% 100%;
   --card-foreground: 222.2 47.4% 11.2%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --primary: 222.2 47.4% 11.2%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96.1%;
+  --border: 20 5.9% 90%;
+  /* #8A837E control outline. */
+  --input: 25 4.9% 51.8%;
+  --primary: 175.3 77.4% 26.1%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 60 4.8% 95.9%;
   --secondary-foreground: 222.2 47.4% 11.2%;
-  --accent: 210 40% 96.1%;
+  --accent: 60 4.8% 95.9%;
   --accent-foreground: 222.2 47.4% 11.2%;
   /* #DC2626 (= --semantic-critical): 4.8:1 with white. #FF0000 was 4.0:1. */
   --destructive: 0 72% 51%;
   --destructive-foreground: 210 40% 98%;
-  --ring: 215 20.2% 65.1%;
+  --ring: 175.3 77.4% 26.1%;
   --radius: 0.5rem;
 
   /* Semantic text tokens (light) */
   --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-tertiary: #64748b;
-  --text-muted: #94a3b8;
+  --text-secondary: #57534e;
+  /* Tertiary and muted match on purpose: #716B66 is the lightest readable meta colour. */
+  --text-tertiary: #716b66;
+  --text-muted: #716b66;
   --text-inverse: #ffffff;
 
   /* Semantic intent tokens (light) — brand-invariant across themes */

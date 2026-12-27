@@ -1,7 +1,6 @@
 /*
  * PharmIQ Design Tokens — CSS Custom Properties
- * Source: design-tokens.json (PharmIQ Brand Guidelines v2.0)
- * Status: pending-source-verification
+ * Source: brand-identity/design-tokens.css (PharmIQ design kit)
  *
  * Import order: design-tokens.css → semantic layer → component styles
  */
@@ -26,19 +25,21 @@
   --glow-amber: radial-gradient(ellipse at 50% 0%, rgba(217, 119, 6, 0.10) 0%, transparent 70%);
 
   /* ── Hairline Borders ────────────────────────────────────── */
-  --border-hairline: rgba(15, 23, 42, 0.08);
+  --border-hairline: rgba(28, 25, 23, 0.09);
+  --border-hairline-strong: rgba(28, 25, 23, 0.15);
+  --border-control: #8A837E;
 
   /* ── Surface Ladder (Light) ──────────────────────────────── */
   --surface-1: #FFFFFF;
-  --surface-2: #F8FAFC;
-  --surface-3: #F1F5F9;
-  --surface-4: #E2E8F0;
+  --surface-2: #FAFAF9;
+  --surface-3: #F5F5F4;
+  --surface-4: #E7E5E4;
 
   /* ── Typography — Font Family ────────────────────────────── */
   --font-display: 'Fraunces', Georgia, serif;
-  --font-heading: 'Outfit', 'Inter', sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-eyebrow: 'Outfit', 'Inter', sans-serif;
+  --font-heading: 'Atkinson Hyperlegible Next', sans-serif;
+  --font-body: 'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-eyebrow: 'Atkinson Hyperlegible Next', sans-serif;
   --font-code: 'Source Code Pro', Menlo, Monaco, Consolas, 'Courier New', monospace;
 
   /* ── Typography — Scale ──────────────────────────────────── */
@@ -69,19 +70,19 @@
   --tracking-wide: 0.05em;
   --tracking-eyebrow: 0.1em;
 
-  /* ── Spacing (8px base grid) ─────────────────────────────── */
+  /* ── Spacing (4px base grid) ─────────────────────────────── */
   --space-0: 0px;
-  --space-0-5: 4px;
-  --space-1: 8px;
-  --space-1-5: 12px;
-  --space-2: 16px;
-  --space-3: 24px;
-  --space-4: 32px;
-  --space-5: 40px;
-  --space-6: 48px;
-  --space-8: 64px;
-  --space-10: 80px;
-  --space-12: 96px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
 
   /* ── Radius ──────────────────────────────────────────────── */
   --radius-none: 0px;
@@ -108,12 +109,12 @@
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
   --ease-out: cubic-bezier(0, 0, 0.2, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .dark {
   /* ── Hairline Borders (Dark) ─────────────────────────────── */
-  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-hairline: rgba(241, 245, 249, 0.08);
+  --border-hairline-strong: rgba(241, 245, 249, 0.15);
 
   /* ── Surface Ladder (Dark) ───────────────────────────────── */
   --surface-1: #0F172A;

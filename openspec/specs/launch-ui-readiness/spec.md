@@ -33,7 +33,7 @@ The scan workflow SHALL consume the current product API contract and SHALL prese
 
 ### Requirement: Every routed view passes a technical UI quality audit
 Each routed frontend view and the app shell SHALL be audited with `/impeccable:audit` against the
-design context in `.impeccable.md`, and all reported P0-P3 findings SHALL be fixed or recorded as
+design context in `DESIGN.md` and `PRODUCT.md`, and all reported P0-P3 findings SHALL be fixed or recorded as
 explicitly deferred with a reason in the view's pull request.
 
 #### Scenario: A view audit finds an accessibility defect

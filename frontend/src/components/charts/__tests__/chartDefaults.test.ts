@@ -24,12 +24,12 @@ describe('chart defaults', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sets 14px Inter, token ink and hairline grid', () => {
+  it('sets 14px Atkinson, token ink and hairline grid', () => {
     const chart = makeChart();
     applyChartDefaults(chart, false);
 
     expect(chart.defaults.font.size).toBe(CHART_FONT_SIZE);
-    expect(chart.defaults.font.family).toMatch(/^'Inter'/);
+    expect(chart.defaults.font.family).toMatch(/^'Atkinson Hyperlegible Next'/);
     expect(chart.defaults.color).toBe(CHART_TEXT_COLOR);
     expect(chart.defaults.borderColor).toBe(CHART_GRID_COLOR);
     expect(chart.defaults.animation).toEqual({ duration: 1000 });
