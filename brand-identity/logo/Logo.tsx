@@ -42,7 +42,8 @@ export function Logo({
   label = 'PharmIQ',
   className,
 }: LogoProps) {
-  const clipId = useId()
+  // useId() can contain characters that are unsafe inside url(#...)
+  const clipId = useId().replace(/[^\w-]/g, '')
   const [boxW, boxH] = BOX[variant]
   const isWhite = color === 'white'
   const isMono = color === 'mono'

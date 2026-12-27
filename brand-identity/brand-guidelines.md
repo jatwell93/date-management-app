@@ -1311,17 +1311,17 @@ pharmiq-template-email-v1.html
 
 | Combination | Ratio | Pass Level |
 |-------------|-------|------------|
-| White text on Teal `#0F766E` | 5.3:1 | AA ✓ |
-| Navy `#0F172A` on White | 19.1:1 | AAA ✓ |
-| Teal `#0F766E` on White | 5.3:1 | AA ✓ |
-| Amber `#D97706` on White | 3.1:1 | AA Large text only ✓ |
-| White on Navy `#0F172A` | 19.1:1 | AAA ✓ |
-| White on Amber `#D97706` | 2.8:1 | ✗ — do NOT use for text |
-| Navy on Amber `#D97706` | 7.0:1 | AA ✓ |
+| White text on Teal `#0F766E` | 5.5:1 | AA ✓ |
+| Navy `#0F172A` on White | 17.9:1 | AAA ✓ |
+| Teal `#0F766E` on White | 5.5:1 | AA ✓ |
+| Amber `#D97706` on White | 3.2:1 | AA Large text only ✓ |
+| White on Navy `#0F172A` | 17.9:1 | AAA ✓ |
+| White on Amber `#D97706` | 3.2:1 | ✗ — do NOT use for text |
+| Navy on Amber `#D97706` | 5.6:1 | AA ✓ |
 | Text Secondary `#57534E` on White | 7.6:1 | AA ✓ |
 | Text Muted `#A8A29E` on White | 2.5:1 | ✗ — decorative only |
-| `ink-on-dark` `#F1F5F9` on `canvas-dark` `#070E1A` | 18.2:1 | AAA ✓ |
-| `ink-on-dark-muted` on `canvas-dark` | ~13:1 | AAA ✓ |
+| `ink-on-dark` `#F1F5F9` on `canvas-dark` `#070E1A` | 17.6:1 | AAA ✓ |
+| `ink-on-dark-muted` on `canvas-dark` | 9.3:1 | AAA ✓ |
 
 > `#A8A29E` (ink-subtle) is for captions, placeholders, and decorative labels ONLY — never for informational body text.
 
@@ -1390,7 +1390,7 @@ pharmiq-template-email-v1.html
 - Don't use `#000000` true black as the dark canvas — `canvas-dark` (#070E1A) has the subtle navy tint that's on-brand
 - Don't loosen Fraunces `line-height` past 1.10 at display sizes — tight stacking is structural
 - Don't introduce a third brand accent (no purple, pink, or bright green in the marketing chrome)
-- Don't use white on amber (`#D97706`) for text — contrast fails at 2.8:1
+- Don't use white on amber (`#D97706`) for text — contrast is only 3.2:1
 - Don't pill-round primary CTA buttons — `radius-md` (6px) reads as professional infrastructure, not consumer app
 - Don't introduce extra typefaces for a single tool — every PharmIQ product uses Atkinson Hyperlegible Next, Fraunces and Source Code Pro
 - Don't use side-stripe accent borders, nested cards or gradient text in product UI
