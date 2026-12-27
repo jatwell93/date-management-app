@@ -198,6 +198,7 @@
   /* Semantic text tokens (light) */
   --text-primary: #0f172a;
   --text-secondary: #57534e;
+  /* Tertiary and muted match on purpose: #716B66 is the lightest readable meta colour. */
   --text-tertiary: #716b66;
   --text-muted: #716b66;
   --text-inverse: #ffffff;

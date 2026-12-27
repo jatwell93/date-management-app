@@ -8,13 +8,13 @@ type Row = { name: string };
 const columns: ColumnDef<Row>[] = [{ accessorKey: 'name', header: 'Name' }];
 
 describe('audit fixes', () => {
-  it('gives the table container a tab stop only when asked', () => {
+  it('gives the table container a named tab stop only when asked', () => {
     const { container, rerender } = render(<Table />);
     const scroller = () => container.querySelector('[data-slot="table-container"]');
     expect(scroller()).not.toHaveAttribute('tabindex');
 
-    rerender(<Table scrollFocusable />);
-    expect(scroller()).toHaveAttribute('tabindex', '0');
+    rerender(<Table scrollLabel="Losses" />);
+    expect(screen.getByRole('region', { name: 'Losses' })).toHaveAttribute('tabindex', '0');
   });
 
   it('keeps absolutely positioned cell content inside the data table scroll box', () => {

@@ -20,7 +20,7 @@
 @source not './tailwind-output.css';
 @source '../public/index.html';
 
-/* v4 changed the default border color from gray-200 to currentColor. Keep v3's. */
+/* v4 defaults borders to currentColor. Use the brand hairline instead. */
 @layer base {
   *,
   ::after,
