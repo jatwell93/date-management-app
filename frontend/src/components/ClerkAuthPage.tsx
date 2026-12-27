@@ -3,18 +3,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 
 export const responsiveClerkAppearance = {
   variables: {
-    colorPrimary: 'oklch(49% 0.094 183)',
-    colorPrimaryForeground: 'oklch(98.5% 0.006 180)',
-    colorBackground: 'oklch(99% 0.004 220)',
-    colorForeground: 'oklch(22% 0.042 265)',
-    colorMuted: 'oklch(96.7% 0.008 220)',
-    colorMutedForeground: 'oklch(45% 0.035 256)',
-    colorNeutral: 'oklch(55% 0.02 250)',
-    colorDanger: 'oklch(52% 0.19 25)',
-    colorSuccess: 'oklch(64% 0.15 156)',
-    colorWarning: 'oklch(60% 0.14 64)',
-    borderRadius: '0.5rem',
-    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    colorPrimary: 'oklch(51.1% 0.096 186)',
+    colorPrimaryForeground: 'oklch(100% 0 0)',
+    colorBackground: 'oklch(100% 0 0)',
+    colorForeground: 'oklch(20.8% 0.042 266)',
+    colorMuted: 'oklch(97% 0.001 106)',
+    colorMutedForeground: 'oklch(44.4% 0.011 74)',
+    colorNeutral: 'oklch(55% 0.013 58)',
+    colorDanger: 'oklch(50.5% 0.213 28)',
+    colorSuccess: 'oklch(50.8% 0.118 166)',
+    colorWarning: 'oklch(55.5% 0.163 49)',
+    borderRadius: '0.375rem',
+    fontFamily:
+      '"Atkinson Hyperlegible Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   },
   elements: {
     rootBox: 'w-full max-w-full',

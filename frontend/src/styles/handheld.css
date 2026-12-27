@@ -419,7 +419,7 @@
   select:focus,
   textarea:focus,
   a:focus {
-    outline: 2px solid #0284c7;
+    outline: 2px solid #0f766e;
     outline-offset: 2px;
   }
 }

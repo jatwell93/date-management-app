@@ -27,9 +27,9 @@ describe('Semantic Tokens', () => {
 
     it('surfaceColors match design-tokens.json surface values', () => {
       expect(surfaceColors.light['surface-1']).toBe('#FFFFFF');
-      expect(surfaceColors.light['surface-2']).toBe('#F8FAFC');
-      expect(surfaceColors.light['surface-3']).toBe('#F1F5F9');
-      expect(surfaceColors.light['surface-4']).toBe('#E2E8F0');
+      expect(surfaceColors.light['surface-2']).toBe('#FAFAF9');
+      expect(surfaceColors.light['surface-3']).toBe('#F5F5F4');
+      expect(surfaceColors.light['surface-4']).toBe('#E7E5E4');
 
       expect(surfaceColors.dark['surface-1']).toBe('#0F172A');
       expect(surfaceColors.dark['surface-2']).toBe('#1E293B');

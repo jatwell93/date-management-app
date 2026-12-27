@@ -1,8 +1,8 @@
 {
   "_meta": {
-    "source": "PharmIQ Brand Guidelines v2.0",
-    "status": "pending-source-verification",
-    "note": "Values from spec.md — awaiting official token artifact delivery for checksum verification"
+    "source": "brand-identity/design-tokens.json",
+    "status": "synced-with-kit",
+    "note": "Kit values in the app's own structure"
   },
   "colors": {
     "brand": {
@@ -22,15 +22,15 @@
       "amber-glow": "radial-gradient(ellipse at 50% 0%, rgba(217,119,6,0.10) 0%, transparent 70%)"
     },
     "border": {
-      "hairline-light": "rgba(15,23,42,0.08)",
-      "hairline-dark": "rgba(255,255,255,0.08)"
+      "hairline-light": "rgba(28,25,23,0.09)",
+      "hairline-dark": "rgba(241,245,249,0.08)"
     },
     "surface": {
       "light": {
         "surface-1": "#FFFFFF",
-        "surface-2": "#F8FAFC",
-        "surface-3": "#F1F5F9",
-        "surface-4": "#E2E8F0"
+        "surface-2": "#FAFAF9",
+        "surface-3": "#F5F5F4",
+        "surface-4": "#E7E5E4"
       },
       "dark": {
         "surface-1": "#0F172A",
@@ -43,9 +43,9 @@
   "typography": {
     "font-family": {
       "display": "'Fraunces', Georgia, serif",
-      "heading": "'Outfit', 'Inter', sans-serif",
-      "body": "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-      "eyebrow": "'Outfit', 'Inter', sans-serif",
+      "heading": "'Atkinson Hyperlegible Next', sans-serif",
+      "body": "'Atkinson Hyperlegible Next', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      "eyebrow": "'Atkinson Hyperlegible Next', sans-serif",
       "code": "'Source Code Pro', Menlo, Monaco, Consolas, 'Courier New', monospace"
     },
     "font-weight": {
@@ -77,7 +77,7 @@
       "eyebrow": "0.1em"
     },
     "eyebrow": {
-      "font-family": "'Outfit', 'Inter', sans-serif",
+      "font-family": "'Atkinson Hyperlegible Next', sans-serif",
       "font-weight": 600,
       "text-transform": "uppercase",
       "letter-spacing": "0.1em",
@@ -85,21 +85,21 @@
     }
   },
   "spacing": {
-    "base": 8,
+    "base": 4,
     "unit": "px",
     "scale": {
       "0": "0px",
-      "0.5": "4px",
-      "1": "8px",
-      "1.5": "12px",
-      "2": "16px",
-      "3": "24px",
-      "4": "32px",
-      "5": "40px",
-      "6": "48px",
-      "8": "64px",
-      "10": "80px",
-      "12": "96px"
+      "1": "4px",
+      "2": "8px",
+      "3": "12px",
+      "4": "16px",
+      "5": "20px",
+      "6": "24px",
+      "8": "32px",
+      "10": "40px",
+      "12": "48px",
+      "16": "64px",
+      "24": "96px"
     }
   },
   "radius": {

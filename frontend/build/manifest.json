@@ -1,10 +1,10 @@
 {
-  "short_name": "DateManager",
-  "name": "LLXPRT - Date Management Application",
+  "short_name": "Expiry Mate",
+  "name": "Expiry Mate by PharmIQ",
   "icons": [
     {
       "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
+      "sizes": "32x32",
       "type": "image/x-icon"
     },
     {
@@ -22,7 +22,7 @@
   ],
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#FFFFFF",
   "background_color": "#ffffff",
   "description": "Progressive Web Application for retail store inventory date management and markdown tracking",
   "lang": "en",

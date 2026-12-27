@@ -24,18 +24,17 @@ interface NavItem {
 
 const MOBILE_MENU_ID = 'app-nav-mobile-menu';
 
-const FOCUS_RING =
-  'outline-hidden focus-visible:ring-2 focus-visible:ring-semantic-primary-foreground/70';
+const FOCUS_RING = 'outline-hidden focus-visible:ring-2 focus-visible:ring-semantic-primary';
 
 // Desktop keeps its 36px density for mouse users; touch pointers get the 44px floor.
 const DESKTOP_ITEM_CLASS = `inline-flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors pointer-coarse:min-h-11 ${FOCUS_RING}`;
 
-const DESKTOP_TRIGGER_CLASS = `${DESKTOP_ITEM_CLASS} cursor-pointer gap-1 hover:bg-semantic-primary-hover`;
+const DESKTOP_TRIGGER_CLASS = `${DESKTOP_ITEM_CLASS} cursor-pointer gap-1 hover:bg-semantic-surface-3 hover:text-semantic-text-primary`;
 
-const MOBILE_LINK_CLASS = `flex min-h-11 items-center rounded-md px-3 text-base font-medium transition-colors hover:bg-semantic-primary-hover aria-[current=page]:bg-semantic-primary-hover aria-[current=page]:font-semibold ${FOCUS_RING}`;
+const MOBILE_LINK_CLASS = `flex min-h-11 items-center rounded-md px-3 text-base font-medium transition-colors hover:bg-semantic-surface-3 aria-[current=page]:bg-semantic-primary-muted aria-[current=page]:text-semantic-primary-hover aria-[current=page]:font-semibold ${FOCUS_RING}`;
 
 const MOBILE_SECTION_LABEL_CLASS =
-  'mt-2 border-t border-semantic-primary-foreground/20 px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-semantic-primary-foreground';
+  'mt-2 border-t border-hairline px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-semantic-text-secondary';
 
 const REPORT_ITEMS: NavItem[] = [
   { to: '/reports', label: 'Overview Reports' },
@@ -90,8 +89,8 @@ function DesktopLink({ item, pathname }: { item: NavItem; pathname: string }) {
       aria-current={isActive ? 'page' : undefined}
       className={`${DESKTOP_ITEM_CLASS} ${
         isActive
-          ? 'bg-semantic-primary-foreground text-semantic-primary'
-          : 'hover:bg-semantic-primary-hover'
+          ? 'bg-semantic-primary-muted text-semantic-primary-hover'
+          : 'hover:bg-semantic-surface-3 hover:text-semantic-text-primary'
       }`}
     >
       {item.label}
@@ -135,7 +134,7 @@ export function AppNav({
   return (
     <nav
       aria-label="Main"
-      className="border-b border-semantic-primary-hover/30 bg-semantic-primary text-semantic-primary-foreground shadow-xs"
+      className="border-b border-hairline bg-semantic-surface-1 text-semantic-text-secondary"
     >
       <div className="mx-auto max-w-7xl px-4">
         <div
@@ -144,9 +143,15 @@ export function AppNav({
         >
           <Link
             to="/scan"
-            className={`inline-flex min-h-11 items-center rounded-md font-heading text-lg font-semibold leading-tight hover:opacity-90 ${FOCUS_RING}`}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-md font-heading text-lg font-semibold leading-tight text-semantic-text-primary hover:opacity-90 ${FOCUS_RING}`}
           >
-            Inventory Manager
+            <img src="/pharmiq-icon.svg" alt="" className="size-8" />
+            <span>
+              Expiry Mate{' '}
+              <span className="block text-xs font-medium text-semantic-text-secondary">
+                by PharmIQ
+              </span>
+            </span>
           </Link>
 
           <ul className="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
@@ -208,7 +213,7 @@ export function AppNav({
 
           <button
             type="button"
-            className={`inline-flex size-11 cursor-pointer items-center justify-center rounded-md text-semantic-primary-foreground transition-colors hover:bg-semantic-primary-hover lg:hidden ${FOCUS_RING}`}
+            className={`inline-flex size-11 cursor-pointer items-center justify-center rounded-md text-semantic-text-primary transition-colors hover:bg-semantic-surface-3 lg:hidden ${FOCUS_RING}`}
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={isMobileMenuOpen}
@@ -223,10 +228,7 @@ export function AppNav({
         </div>
 
         {isMobileMenuOpen && (
-          <div
-            id={MOBILE_MENU_ID}
-            className="border-t border-semantic-primary-foreground/20 py-3 lg:hidden"
-          >
+          <div id={MOBILE_MENU_ID} className="border-t border-hairline py-3 lg:hidden">
             <div className="grid gap-1">
               <MobileLinks items={MOBILE_PRIMARY_ITEMS} {...mobileLinkProps} />
               {hasAdminAccess && (
@@ -244,7 +246,7 @@ export function AppNav({
                   handleLogout();
                   closeMobileMenu();
                 }}
-                className={`mt-1 flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-left text-base font-medium text-semantic-primary-foreground transition-colors hover:bg-semantic-primary-hover ${FOCUS_RING}`}
+                className={`mt-1 flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-left text-base font-medium transition-colors hover:bg-semantic-surface-3 ${FOCUS_RING}`}
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 Logout

@@ -87,7 +87,7 @@ export const semanticCritical = {
   hover: '#B91C1C',
   active: '#991B1B',
   muted: '#FEE2E2',
-  'muted-foreground': '#991B1B',
+  'muted-foreground': '#B91C1C',
 } as const;
 
 /**
@@ -118,9 +118,9 @@ export const semanticSurface = {
 export const semanticText = {
   light: {
     primary: brandColors.navy,
-    secondary: '#475569',
-    tertiary: '#64748B',
-    muted: '#94A3B8',
+    secondary: '#57534E',
+    tertiary: '#716B66',
+    muted: '#716B66',
     inverse: '#FFFFFF',
   },
   dark: {
