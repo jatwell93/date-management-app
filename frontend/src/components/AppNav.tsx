@@ -220,9 +220,9 @@ export function AppNav({
             aria-controls={MOBILE_MENU_ID}
           >
             {isMobileMenuOpen ? (
-              <X className="size-5" aria-hidden="true" />
+              <X className="size-5 shrink-0" aria-hidden="true" />
             ) : (
-              <Menu className="size-5" aria-hidden="true" />
+              <Menu className="size-5 shrink-0" aria-hidden="true" />
             )}
           </button>
         </div>

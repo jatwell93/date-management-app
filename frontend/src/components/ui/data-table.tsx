@@ -109,7 +109,7 @@ export function DataTable<TData, TValue>({
   }, [pageCount, paginationState.pageIndex]);
 
   return (
-    <div className="w-full space-y-4 overflow-x-auto">
+    <div className="relative w-full space-y-4 overflow-x-auto">
       {filtering && (
         <div className="flex items-center py-4">
           <Input

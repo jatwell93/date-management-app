@@ -104,7 +104,7 @@ const ExpiredLossReport: React.FC<ExpiredLossReportProps> = ({ token }) => {
             Financial Loss by SKU
           </h3>
           <div className="overflow-x-auto">
-            <Table>
+            <Table scrollFocusable>
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-left text-sm font-semibold font-eyebrow text-semantic-text-secondary uppercase tracking-wider">
@@ -153,7 +153,7 @@ const ExpiredLossReport: React.FC<ExpiredLossReportProps> = ({ token }) => {
             Financial Loss by Store Area
           </h3>
           <div className="overflow-x-auto">
-            <Table>
+            <Table scrollFocusable>
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-left text-sm font-semibold font-eyebrow text-semantic-text-secondary uppercase tracking-wider">

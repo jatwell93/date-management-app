@@ -134,7 +134,7 @@ export function Scanner({
               type="button"
               disabled={disabled}
               onClick={() => setUseCamera(true)}
-              variant="secondary"
+              variant="outline"
               size={isHandheld ? 'lg' : 'default'}
               className={`flex-1 ${isHandheld ? 'min-h-[48px] text-lg' : 'min-h-11'}`}
             >
@@ -156,7 +156,7 @@ export function Scanner({
               type="button"
               disabled={disabled}
               onClick={() => setUseCamera(false)}
-              variant="secondary"
+              variant="outline"
               size={isHandheld ? 'lg' : 'default'}
               className={isHandheld ? 'min-h-[48px] text-lg' : 'min-h-11'}
             >

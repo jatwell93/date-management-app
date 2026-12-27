@@ -1011,7 +1011,7 @@ export function ExpiryEntriesPage({ token, role }: ExpiryEntriesPageProps) {
         <CardContent className="p-0 sm:p-6">
           {hasData ? (
             <>
-              <div className="overflow-x-auto pb-4 no-print">
+              <div className="relative overflow-x-auto pb-4 no-print">
                 <div className="min-w-[1000px] px-4 sm:px-0">
                   <RowActionsContext.Provider value={rowActions}>
                     <DataTable

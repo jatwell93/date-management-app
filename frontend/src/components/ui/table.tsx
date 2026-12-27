@@ -4,9 +4,19 @@ import * as React from 'react';
 
 import { cn } from '../../lib/utils';
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+function Table({
+  className,
+  scrollFocusable,
+  ...props
+}: React.ComponentProps<'table'> & { scrollFocusable?: boolean }) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    // Tables with nothing focusable inside need a tab stop so keyboard users can scroll them.
+    <div
+      data-slot="table-container"
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard scrolling
+      tabIndex={scrollFocusable ? 0 : undefined}
+      className="relative w-full overflow-x-auto"
+    >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}
