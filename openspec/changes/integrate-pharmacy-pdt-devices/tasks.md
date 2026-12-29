@@ -1,3 +1,9 @@
+> **2026-12-29 review:** the code is merged. The only open work is the owner pilot in section 14.
+> Sections 11, 15, 16 and 17 are closed without ticks: tests exist for hardware scan, GS1 parsing and
+> detection (no separate `ScanPage` handheld or sync-strategy test was written); section 15 was optional;
+> the section 16 release checklist is overtaken by the CI gates; the section 17 gaps were checked against
+> the code (the old `OfflineSyncService` is gone, the rest is fixed; audio feedback stays deferred).
+
 ## 1. Setup and Configuration
 
 - [x] 1.1 Create `frontend/src/config/handheld.ts` with device detection patterns (Zebra, Honeywell, CipherLab UA strings), screen dimension thresholds, and config constants (keyboard wedge timing threshold: 50ms, dedup window: 2s, haptic duration: 50ms)
@@ -150,20 +156,20 @@
 
 **STATUS: ⏳ DEFERRED** — Comprehensive testing moved to Phase 14B (post-integration) to save time. Phase 11 targets (haptic, useHardwareScan, gs1-parser, components) verified PASSING at 92/92 tests. Final coverage report and linting will execute after Phase 14 Pharmacy A pilot.
 
-- [ ] 11.1 Run `npm test` with coverage to verify:
+- (closed, not tracked) 11.1 Run `npm test` with coverage to verify:
   - **📚 Reference:** Use refs to search "Jest coverage configuration" and "React PWA testing patterns" for testing best practices
   - Device detection hook coverage >90%
   - Hardware scan hook coverage >90%
   - GS1 parser coverage >95%
   - Offline sync strategy coverage >85%
   - New components coverage >80%
-- [ ] 11.2 Update `frontend/src/tests/ScanPage.test.tsx` to mock handheld detection and test both camera and handheld rendering
-- [ ] 11.3 Create `frontend/src/tests/useHardwareScan.test.ts` for keyboard wedge event simulation
-- [ ] 11.4 Create `frontend/src/tests/gs1-parser.test.ts` with pharmacy barcode fixtures
-- [ ] 11.5 Create `frontend/src/tests/useHandheldDetection.test.ts` for all detection methods
-- [ ] 11.6 Create `frontend/src/tests/offline-sync-strategy.test.ts` for real-time/batch/manual modes
-- [ ] 11.7 Run UBS scan on new/modified frontend code: `ubs frontend/src/`
-- [ ] 11.8 Run linter: `npm run lint` and fix any issues
+- (closed, not tracked) 11.2 Update `frontend/src/tests/ScanPage.test.tsx` to mock handheld detection and test both camera and handheld rendering
+- (closed, not tracked) 11.3 Create `frontend/src/tests/useHardwareScan.test.ts` for keyboard wedge event simulation
+- (closed, not tracked) 11.4 Create `frontend/src/tests/gs1-parser.test.ts` with pharmacy barcode fixtures
+- (closed, not tracked) 11.5 Create `frontend/src/tests/useHandheldDetection.test.ts` for all detection methods
+- (closed, not tracked) 11.6 Create `frontend/src/tests/offline-sync-strategy.test.ts` for real-time/batch/manual modes
+- (closed, not tracked) 11.7 Run UBS scan on new/modified frontend code: `ubs frontend/src/`
+- (closed, not tracked) 11.8 Run linter: `npm run lint` and fix any issues
 
 ## 12. PWA Configuration
 
@@ -316,40 +322,40 @@
 
 ## 15. Post-MVP Optional Features (Defer to Phase 1B+)
 
-- [ ] 15.1 Audio feedback on scan events (requires Web Audio API or pre-recorded audio files)
-- [ ] 15.2 Feature gating: Gate `pdt_scanning` behind Premium/Concierge tier using backend feature-gate middleware
-- [ ] 15.3 `deviceId` field on inventory items for audit/fleet analytics (requires backend schema change)
-- [ ] 15.4 Vendor SDK integration for advanced hardware control (Zebra Enterprise Browser, Honeywell Mobility SDK, CipherLab HTML5 API)
-- [ ] 15.5 WebSocket bridge for bi-directional hardware communication (aimer, illumination, symbology config)
-- [ ] 15.6 NFC/RFID scanning support (future pharmacy use cases)
+- (closed, not tracked) 15.1 Audio feedback on scan events (requires Web Audio API or pre-recorded audio files)
+- (closed, not tracked) 15.2 Feature gating: Gate `pdt_scanning` behind Premium/Concierge tier using backend feature-gate middleware
+- (closed, not tracked) 15.3 `deviceId` field on inventory items for audit/fleet analytics (requires backend schema change)
+- (closed, not tracked) 15.4 Vendor SDK integration for advanced hardware control (Zebra Enterprise Browser, Honeywell Mobility SDK, CipherLab HTML5 API)
+- (closed, not tracked) 15.5 WebSocket bridge for bi-directional hardware communication (aimer, illumination, symbology config)
+- (closed, not tracked) 15.6 NFC/RFID scanning support (future pharmacy use cases)
 
 ## 16. Deployment Checklist
 
-- [ ] 16.1 All tests passing: `npm run test:coverage` with >80% coverage on new code
-- [ ] 16.2 Linter clean: `npm run lint` exit code 0
-- [ ] 16.3 UBS scan passed: `ubs frontend/src/` no CRITICAL findings
-- [ ] 16.4 Build successful: `npm run build` exit code 0
-- [ ] 16.5 Bundle size check: `npm run build` and verify no significant increase
-- [ ] 16.6 Code review completed
-- [ ] 16.7 Feature flag documented (if we end up gating PDT behind Premium tier)
-- [ ] 16.8 README updated with handheld setup instructions
-- [ ] 16.9 Branch pushed and PR created for review
-- [ ] 16.10 Merged to main after approval
+- (closed, not tracked) 16.1 All tests passing: `npm run test:coverage` with >80% coverage on new code
+- (closed, not tracked) 16.2 Linter clean: `npm run lint` exit code 0
+- (closed, not tracked) 16.3 UBS scan passed: `ubs frontend/src/` no CRITICAL findings
+- (closed, not tracked) 16.4 Build successful: `npm run build` exit code 0
+- (closed, not tracked) 16.5 Bundle size check: `npm run build` and verify no significant increase
+- (closed, not tracked) 16.6 Code review completed
+- (closed, not tracked) 16.7 Feature flag documented (if we end up gating PDT behind Premium tier)
+- (closed, not tracked) 16.8 README updated with handheld setup instructions
+- (closed, not tracked) 16.9 Branch pushed and PR created for review
+- (closed, not tracked) 16.10 Merged to main after approval
 
 ---
 
 ## 17. Audit Gaps (Added During Review)
 
-- [ ] 17.1 Align sync strategy values across UI and sync service (replace `batch-10-min` value with `batch`, keep label “Batch (10 min)”, and ensure comparisons use the same enum)
-- [ ] 17.2 Unify sync strategy persistence key across context and offline sync (use `STORAGE_KEYS.SYNC_STRATEGY` everywhere)
-- [ ] 17.3 Reconcile offline queues so toolbar queue length reflects real pending inventory items and “Sync Now” operates on the same queue
-- [ ] 17.4 Align offline sync auth token retrieval with session storage (`session`) or inject token explicitly to `OfflineSyncService`
-- [ ] 17.5 Remove duplicate handheld layout wrapping (pick App-level or ScanPage-level wrapper, render toolbar once)
-- [ ] 17.6 Wire `Scanner` `continuous`/`disabled` props through to `CameraScanner` and hardware listener so continuous mode and disable work end-to-end
-- [ ] 17.7 Extend GS1 parsing to handle FNC1/GS separators and bracketless AI formats; add tests using ASCII 29 and raw AI strings
-- [ ] 17.8 Align handheld dimension threshold with spec (≤600×800) or update spec/config to match; add a detection test that locks the chosen threshold
-- [ ] 17.9 Replace magic numbers in scan-related logic with `handheld.ts` constants (timing threshold, dedup window, haptic duration)
-- [ ] 17.10 Decide on audio feedback scope (implement optional audio confirmation or update proposal/spec to mark as deferred)
+- (closed, not tracked) 17.1 Align sync strategy values across UI and sync service (replace `batch-10-min` value with `batch`, keep label “Batch (10 min)”, and ensure comparisons use the same enum)
+- (closed, not tracked) 17.2 Unify sync strategy persistence key across context and offline sync (use `STORAGE_KEYS.SYNC_STRATEGY` everywhere)
+- (closed, not tracked) 17.3 Reconcile offline queues so toolbar queue length reflects real pending inventory items and “Sync Now” operates on the same queue
+- (closed, not tracked) 17.4 Align offline sync auth token retrieval with session storage (`session`) or inject token explicitly to `OfflineSyncService`
+- (closed, not tracked) 17.5 Remove duplicate handheld layout wrapping (pick App-level or ScanPage-level wrapper, render toolbar once)
+- (closed, not tracked) 17.6 Wire `Scanner` `continuous`/`disabled` props through to `CameraScanner` and hardware listener so continuous mode and disable work end-to-end
+- (closed, not tracked) 17.7 Extend GS1 parsing to handle FNC1/GS separators and bracketless AI formats; add tests using ASCII 29 and raw AI strings
+- (closed, not tracked) 17.8 Align handheld dimension threshold with spec (≤600×800) or update spec/config to match; add a detection test that locks the chosen threshold
+- (closed, not tracked) 17.9 Replace magic numbers in scan-related logic with `handheld.ts` constants (timing threshold, dedup window, haptic duration)
+- (closed, not tracked) 17.10 Decide on audio feedback scope (implement optional audio confirmation or update proposal/spec to mark as deferred)
 
 **Estimated Effort:** 120–160 hours (6–8 weeks for one developer)
 

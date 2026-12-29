@@ -15,7 +15,7 @@ The second change, `habit-tracking`, ran to a merged per-change PR #19 (tasks 1.
 1. Task 5.2 demo (owner): someone who has not seen the repo follows `docs/quickstart.md` in software-factory to a first factory PR, on a scratch repo. Tick 5.2 when it works, and write what they stumbled on into the quickstart. The quickstart and the guide are written (software-factory #38); the demo is the only part left.
 2. Remove this repo's own copy `docs/factory-guide.md` (or shrink it to a link to the factory repo's) once the demo passes. It is a copy now.
 3. Live check of the new pin: the first factory PR here is the first babysit pass with the CI snapshot (#35) and `allowed_bots` `*`. Read `denied:` lines and the "Save the PR's CI state" step if it misbehaves.
-4. `add-paul-adapter` is done and archived (#803), run live on review-radar. `add-gsd-adapter` is skipped for now (design.md section 4).
+4. `add-paul-adapter` is done and archived (#803), run live on review-radar. `add-gsd-adapter` is built (software-factory #95); only its live run (1.3, owner) is open.
 5. Factory follow-ups found on the review-radar run, none blocking (software-factory):
    - The PAUL `run-spec` archive step overwrote `STATE.md` "Last activity" and "Stopped at" while another phase was in progress (fixed by hand on review-radar #31). It should leave them alone when another phase is active.
    - A new file in a gitignored folder is dropped silently by `git add`: review-radar ignored `backend/routers/` and `backend/services/`, so `url_validation.py` never reached #23 and `main` broke until #26. Add a `run-spec` check on `git status --ignored` and a `doctor` check for an ignore pattern that matches tracked source folders.

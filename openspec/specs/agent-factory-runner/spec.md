@@ -463,3 +463,38 @@ When a task line in `tasks.md` carries an issue number, the factory PR that land
 - **GIVEN** task `1.2 ... (#812)` landed by a factory PR
 - **WHEN** the owner merges the PR
 - **THEN** issue #812 is closed
+
+### Requirement: A factory run has a spend cap and waits out API capacity errors for a bounded time
+
+The factory's Claude step SHALL stop when its estimated spend reaches a fixed cap, set with `--max-budget-usd 20` in `claude_args`. The step SHALL set `CLAUDE_CODE_RETRY_WATCHDOG` to `1` so that `429` and `529` capacity errors are retried, and SHALL set `CLAUDE_CODE_RETRY_WATCHDOG_MAX_WAIT_MS` to `600000` (10 minutes), which is below the step's timeout, so that one request cannot wait until the step timeout. Changing the cap or the wait SHALL be a change to this requirement. A run that ends on the cap or on an exhausted wait SHALL fail the step, so the existing one-retry rule and escalation apply to it.
+
+#### Scenario: Run reaches the spend cap
+
+- **GIVEN** a factory task run whose estimated spend reaches the cap
+- **WHEN** Claude Code stops the run
+- **THEN** the Claude step fails
+- **AND** the report job labels the tracking issue `factory-retry` as it does for any failed run
+
+#### Scenario: API returns capacity errors
+
+- **GIVEN** a factory run that receives `529` errors from the API
+- **WHEN** the errors clear within the bounded wait
+- **THEN** the run continues without failing the step
+- **AND** if they do not clear within the bounded wait, the step fails and the one-retry rule applies
+
+### Requirement: A finished per-change PR is titled after its change
+
+When the route job marks a finished `pr: per-change` PR ready for review, it SHALL replace the PR's title with the conventional prefix of the current title (`type(scope):`, without `WIP:`), the change's proposal heading and `(<change-id>)`. GitHub uses that title for the squash commit, so the commit on `main` SHALL name the change rather than its first task. The route job SHALL read the heading from the archived `proposal.md` on the PR branch. If the current title has no conventional prefix, or the heading cannot be read, the route job SHALL only drop `WIP:`. Per-task PRs SHALL keep their task titles.
+
+#### Scenario: Finished PR retitled
+
+- **GIVEN** a `WIP:` `pr: per-change` PR titled `WIP: docs(openspec): start the tickets proof file (factory-tickets-proof 1.1)`
+- **AND** its branch holds the archived change, whose proposal heading is `# Proposal: Prove tickets to archive`
+- **WHEN** the route job marks it ready
+- **THEN** the PR is titled `docs(openspec): prove tickets to archive (factory-tickets-proof)`
+
+#### Scenario: Proposal heading unreadable
+
+- **GIVEN** a finished `WIP:` `pr: per-change` PR whose archived `proposal.md` cannot be read from the branch
+- **WHEN** the route job marks it ready
+- **THEN** the PR keeps its title with `WIP:` dropped

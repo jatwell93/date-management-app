@@ -10,5 +10,6 @@ Built in an interactive session: the task touches a `no_go` path.
 
 ## 2. Proof
 
-- [ ] 2.1 The next per-change PR that the factory finishes gets the change title, and its squash commit on `main` uses that title. Record the result in `handover.md`.
+- [x] 2.1 The next per-change PR that the factory finishes gets the change title, and its squash commit on `main` uses that title. Record the result in `handover.md`.
       Blocked by: 1.1.
+      Result (2026-12-29): `jatwell93/time-planner` per-change PRs #9 and #19, finished by the factory, are titled `feat(plan): weekly plan model (weekly-plan-model)` and `feat(plan): habit tracking (habit-tracking)`.
