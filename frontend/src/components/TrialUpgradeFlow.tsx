@@ -4,7 +4,7 @@ import { PlanComparison } from './PlanComparison';
 import { redirectToBillingPortal } from '../lib/billingPortal';
 import { buildApiUrl } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
-import type { BillingCycle, LaunchTier } from '../lib/planCatalog';
+import { stripePriceId, type BillingCycle, type LaunchTier } from '../lib/planCatalog';
 
 interface SubscriptionTierResponse {
   /** The Worker sends these upper-case (see `normalizedStatus` in trial-status). */
@@ -197,17 +197,7 @@ export function TrialUpgradeFlow({ token }: TrialUpgradeFlowProps) {
 
     try {
       const authToken = await getFreshApiToken('trial-upgrade-checkout');
-      const priceIds = {
-        starter: {
-          monthly: process.env.REACT_APP_STRIPE_PRICE_STARTER_MONTHLY,
-          annual: process.env.REACT_APP_STRIPE_PRICE_STARTER_ANNUAL,
-        },
-        professional: {
-          monthly: process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_MONTHLY,
-          annual: process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_ANNUAL,
-        },
-      };
-      const priceId = priceIds[tier as 'starter' | 'professional']?.[billingCycle];
+      const priceId = stripePriceId(tier, billingCycle);
 
       if (!priceId) {
         throw new Error('Price configuration not found. Please contact support.');

@@ -8,7 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Button } from '../components/ui/button';
 import { buildApiUrl } from '../lib/api.service';
 import { redirectToBillingPortal } from '../lib/billingPortal';
-import { subscribedTier } from '../lib/planCatalog';
+import {
+  hasLiveSubscription,
+  stripePriceId,
+  subscribedTier,
+  type LaunchTier,
+} from '../lib/planCatalog';
 import type { TierLevel, SubscriptionData, UsageData } from '../types/subscription';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
@@ -102,15 +107,8 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
     };
   }, [loadSubscriptionData]);
 
-  // An existing subscription changes plan (up or down) in the billing portal;
-  // checkout would start a second one, and the Worker refuses it.
-  const hasLiveSubscription =
-    !!subscription &&
-    subscription.tierLevel !== 'free' &&
-    (subscription.status === 'active' || subscription.status === 'past_due');
-
   const handleUpgrade = async () => {
-    if (!hasLiveSubscription) {
+    if (!hasLiveSubscription(subscription)) {
       setShowUpgradeModal(true);
       return;
     }
@@ -157,18 +155,7 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
 
     try {
       const authToken = await getFreshApiToken('subscription-settings-checkout');
-      const priceIds = {
-        starter: {
-          monthly: process.env.REACT_APP_STRIPE_PRICE_STARTER_MONTHLY,
-          annual: process.env.REACT_APP_STRIPE_PRICE_STARTER_ANNUAL,
-        },
-        professional: {
-          monthly: process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_MONTHLY,
-          annual: process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_ANNUAL,
-        },
-      };
-
-      const priceId = priceIds[tier as keyof typeof priceIds]?.[billingCycle];
+      const priceId = stripePriceId(tier as LaunchTier, billingCycle);
       if (!priceId) {
         setShowUpgradeModal(false);
         setCheckoutError('Price configuration not found. Please contact support.');

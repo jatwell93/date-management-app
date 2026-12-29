@@ -145,6 +145,34 @@ const RESUBSCRIBABLE_STATUSES = new Set<SubscriptionStatus>([
   'expired',
 ]);
 
+/**
+ * A paid plan Stripe is still billing. It changes up or down in the billing
+ * portal; checkout would start a second subscription.
+ */
+export function hasLiveSubscription(
+  subscription: { tierLevel: TierLevel; status: SubscriptionStatus } | null | undefined,
+): boolean {
+  if (!subscription || subscription.tierLevel === 'free') {
+    return false;
+  }
+  return subscription.status === 'active' || subscription.status === 'past_due';
+}
+
+/** The configured Stripe price for a self-serve tier; undefined for any other. */
+export function stripePriceId(tier: LaunchTier, cycle: BillingCycle): string | undefined {
+  if (tier === 'starter') {
+    return cycle === 'annual'
+      ? process.env.REACT_APP_STRIPE_PRICE_STARTER_ANNUAL
+      : process.env.REACT_APP_STRIPE_PRICE_STARTER_MONTHLY;
+  }
+  if (tier === 'professional') {
+    return cycle === 'annual'
+      ? process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_ANNUAL
+      : process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_MONTHLY;
+  }
+  return undefined;
+}
+
 /** The tier to treat as "Current Plan" when offering checkout. */
 export function subscribedTier(
   subscription: { tierLevel: TierLevel; status: SubscriptionStatus } | null | undefined,
