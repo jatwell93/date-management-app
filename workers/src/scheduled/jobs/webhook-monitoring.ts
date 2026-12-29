@@ -23,6 +23,7 @@
 import * as Sentry from '@sentry/cloudflare';
 import { ALERT_THRESHOLDS } from '../../../../shared/types/subscription';
 import type { JobContext, ScheduledJob } from '../schedule';
+import { withTransientDbReadRetry } from '../../utils/db-retry';
 
 type AlertType = 'failure_rate' | 'daily_error_count' | 'replay_attack_suspected';
 
@@ -68,23 +69,29 @@ export const webhookMonitoringJob: ScheduledJob = {
     const twoHoursAgoIso = new Date(asOf.getTime() - 2 * 60 * 60 * 1000).toISOString();
 
     const [metricRows, replayRows] = await Promise.all([
-      sql`
-        SELECT COALESCE(SUM(total_count), 0)::int AS total,
-               COALESCE(SUM(failure_count), 0)::int AS failures
-        FROM webhook_metrics
-        WHERE date = date_trunc('day', ${asOfIso}::timestamp)
-      `,
-      sql`
-        SELECT COUNT(*) FILTER (
-                 WHERE processed_at >= ${hourAgoIso}::timestamp
-                   AND processed_at < ${asOfIso}::timestamp)::int AS current_hour,
-               COUNT(*) FILTER (
-                 WHERE processed_at >= ${twoHoursAgoIso}::timestamp
-                   AND processed_at < ${hourAgoIso}::timestamp)::int AS previous_hour
-        FROM processed_webhook_events
-        WHERE processed_at >= ${twoHoursAgoIso}::timestamp
-          AND processed_at < ${asOfIso}::timestamp
-      `,
+      withTransientDbReadRetry(
+        () => sql`
+          SELECT COALESCE(SUM(total_count), 0)::int AS total,
+                 COALESCE(SUM(failure_count), 0)::int AS failures
+          FROM webhook_metrics
+          WHERE date = date_trunc('day', ${asOfIso}::timestamp)
+        `,
+        { label: 'webhook-monitoring:metrics' },
+      ),
+      withTransientDbReadRetry(
+        () => sql`
+          SELECT COUNT(*) FILTER (
+                   WHERE processed_at >= ${hourAgoIso}::timestamp
+                     AND processed_at < ${asOfIso}::timestamp)::int AS current_hour,
+                 COUNT(*) FILTER (
+                   WHERE processed_at >= ${twoHoursAgoIso}::timestamp
+                     AND processed_at < ${hourAgoIso}::timestamp)::int AS previous_hour
+          FROM processed_webhook_events
+          WHERE processed_at >= ${twoHoursAgoIso}::timestamp
+            AND processed_at < ${asOfIso}::timestamp
+        `,
+        { label: 'webhook-monitoring:replay' },
+      ),
     ]);
 
     const metrics = (metricRows as Array<{ total: number; failures: number }>)[0] ?? {

@@ -21,6 +21,7 @@ import { neon } from '@neondatabase/serverless';
 import * as Sentry from '@sentry/cloudflare';
 import type { Env } from '../types/env';
 import { getConnectionString } from '../utils/db-connection';
+import { withTransientDbReadRetry } from '../utils/db-retry';
 import {
   isJobDue,
   SCHEDULED_JOBS,
@@ -219,9 +220,13 @@ export async function runScheduledTick(
   const asOfIso = asOf.toISOString();
 
   // One SELECT for all run state — each job's due check then costs nothing.
-  const stateRows = (await sql`
-    SELECT job_name, last_succeeded_at AS "lastSucceededAt" FROM scheduled_job_runs
-  `) as JobRunStateRow[];
+  // Retried because a failure here aborts every job; the lease writes are not.
+  const stateRows = (await withTransientDbReadRetry(
+    () => sql`
+      SELECT job_name, last_succeeded_at AS "lastSucceededAt" FROM scheduled_job_runs
+    `,
+    { label: 'scheduled:run-state' },
+  )) as JobRunStateRow[];
   const stateByJob = new Map(
     stateRows.map((row) => [
       row.job_name,

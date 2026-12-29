@@ -7,7 +7,7 @@
  * `scheduled.pglite.node.test.ts`; here the SQL is stubbed so the control flow
  * is what is asserted.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../types/env';
 import { runScheduledTick } from './dispatcher';
 import {
@@ -149,6 +149,26 @@ describe('runScheduledTick', () => {
     expect(report.disabled).toBe(true);
     expect(run.ran).toBe(0);
     expect(calls).toHaveLength(0);
+  });
+
+  it('retries a transient 520 on the run-state read instead of aborting the tick', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sql, calls } = fakeSql();
+    let failNext = true;
+    const flakySql = ((strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (failNext) {
+        failNext = false;
+        return Promise.reject(new Error('Server error (HTTP status 520): error code: 520'));
+      }
+      return sql(strings, ...values);
+    }) as SqlClient;
+    const report = await runScheduledTick(ENV, new Date('2026-10-01T00:00:00Z'), {
+      sql: flakySql,
+      jobs: [job()],
+    });
+    expect(failNext).toBe(false);
+    expect(report.jobs[0].outcome).toBe('succeeded');
+    expect(calls.filter((c) => /^\s*SELECT/.test(c.text))).toHaveLength(1);
   });
 
   it('skips a not-due job without touching the lease', async () => {
