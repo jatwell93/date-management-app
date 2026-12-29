@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as Sentry from '@sentry/react';
 import { Button } from './ui/button';
-import { buildApiUrl } from '../lib/api.service';
+import { requestBillingPortalSession } from '../lib/billingPortal';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
 interface ManageSubscriptionButtonProps {
@@ -28,16 +28,7 @@ export function ManageSubscriptionButton({
     setError(null);
     try {
       const authToken = await getFreshApiToken('subscription-portal-session');
-      const response = await fetch(buildApiUrl('/subscription/create-portal-session'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          returnUrl: window.location.href,
-        }),
-      });
+      const response = await requestBillingPortalSession(authToken);
 
       if (!response.ok) {
         // 400/402/404 are expected "not eligible for billing portal" responses

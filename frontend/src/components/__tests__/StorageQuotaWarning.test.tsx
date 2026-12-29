@@ -135,6 +135,8 @@ describe('StorageQuotaWarning', () => {
 
       const dialog = await screen.findByRole('dialog', { name: 'Storage Quota Warning' });
       expect(dialog).toHaveFocus();
+      // Radix focuses the dialog a render before it restores its pointer events.
+      await waitFor(() => expect(dialog).toHaveStyle({ pointerEvents: 'auto' }));
 
       await userEvent.click(screen.getByRole('button', { name: 'Remind Me Later' }));
 

@@ -132,8 +132,8 @@ export function tierDisplayName(tier: LaunchTier): string {
  * (the API reports `expired`). The Stripe ones are those in which the Worker's
  * `upsertSubscriptionFromStripe` lets a new subscription take over the row; a
  * trial row is claimable there because it has no Stripe id. `past_due` and
- * `incomplete` are left out on purpose: that subscription is still live, so a
- * second checkout would be charged and then ignored.
+ * `incomplete` are left out on purpose: that subscription is still live, so the
+ * Worker refuses a second checkout and the plan changes in the billing portal.
  */
 const RESUBSCRIBABLE_STATUSES = new Set<SubscriptionStatus>([
   'trialing',
@@ -144,6 +144,47 @@ const RESUBSCRIBABLE_STATUSES = new Set<SubscriptionStatus>([
   'incomplete_expired',
   'expired',
 ]);
+
+/**
+ * A paid plan Stripe is still billing. It changes up or down in the billing
+ * portal; checkout would start a second subscription.
+ */
+export function hasLiveSubscription(
+  subscription: { tierLevel: TierLevel; status: SubscriptionStatus } | null | undefined,
+): boolean {
+  if (!subscription || subscription.tierLevel === 'free') {
+    return false;
+  }
+  return subscription.status === 'active' || subscription.status === 'past_due';
+}
+
+/**
+ * Whether there is a billing account to open: a live paid plan, or a cancelled
+ * one, whose invoices are still there.
+ */
+export function canManageBilling(
+  subscription: { tierLevel: TierLevel; status: SubscriptionStatus } | null | undefined,
+): boolean {
+  if (hasLiveSubscription(subscription)) {
+    return true;
+  }
+  return subscription?.status === 'canceled' && subscription.tierLevel !== 'free';
+}
+
+/** The configured Stripe price for a self-serve tier; undefined for any other. */
+export function stripePriceId(tier: LaunchTier, cycle: BillingCycle): string | undefined {
+  if (tier === 'starter') {
+    return cycle === 'annual'
+      ? process.env.REACT_APP_STRIPE_PRICE_STARTER_ANNUAL
+      : process.env.REACT_APP_STRIPE_PRICE_STARTER_MONTHLY;
+  }
+  if (tier === 'professional') {
+    return cycle === 'annual'
+      ? process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_ANNUAL
+      : process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_MONTHLY;
+  }
+  return undefined;
+}
 
 /** The tier to treat as "Current Plan" when offering checkout. */
 export function subscribedTier(

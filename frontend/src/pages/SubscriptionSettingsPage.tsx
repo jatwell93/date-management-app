@@ -7,7 +7,14 @@ import { UsageWarning } from '../components/UsageWarning';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { buildApiUrl } from '../lib/api.service';
-import { subscribedTier } from '../lib/planCatalog';
+import { redirectToBillingPortal } from '../lib/billingPortal';
+import {
+  canManageBilling,
+  hasLiveSubscription,
+  stripePriceId,
+  subscribedTier,
+  type LaunchTier,
+} from '../lib/planCatalog';
 import type { TierLevel, SubscriptionData, UsageData } from '../types/subscription';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 
@@ -101,21 +108,26 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
     };
   }, [loadSubscriptionData]);
 
-  const handleUpgrade = () => {
-    setShowUpgradeModal(true);
+  const handleUpgrade = async () => {
+    if (!hasLiveSubscription(subscription)) {
+      setShowUpgradeModal(true);
+      return;
+    }
+
+    setCheckoutError(null);
+    try {
+      await redirectToBillingPortal(await getFreshApiToken('subscription-settings-change-plan'));
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: { feature: 'subscription-upgrade' },
+      });
+      setCheckoutError('Unable to open the billing portal. Please try again.');
+    }
   };
 
-  // Only paid subscriptions with a reliable Stripe customer can open the billing
-  // portal. `active`, `past_due`, and `canceled` all retain one: past_due users
-  // need the portal to fix a failed payment, and canceled users can still view
-  // past invoices or re-subscribe. Free/trialing users have no Stripe customer
-  // yet, so we show a subscribe CTA instead of a button that would 402.
-  const canManageBilling =
-    !!subscription &&
-    subscription.tierLevel !== 'free' &&
-    (subscription.status === 'active' ||
-      subscription.status === 'past_due' ||
-      subscription.status === 'canceled');
+  // Free/trialing users have no Stripe customer yet, so they get a subscribe CTA
+  // instead of a portal button that would 402.
+  const showManageBilling = canManageBilling(subscription);
 
   const cancellationScheduled = subscription?.cancelAtPeriodEnd ?? false;
 
@@ -136,18 +148,7 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
 
     try {
       const authToken = await getFreshApiToken('subscription-settings-checkout');
-      const priceIds = {
-        starter: {
-          monthly: process.env.REACT_APP_STRIPE_PRICE_STARTER_MONTHLY,
-          annual: process.env.REACT_APP_STRIPE_PRICE_STARTER_ANNUAL,
-        },
-        professional: {
-          monthly: process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_MONTHLY,
-          annual: process.env.REACT_APP_STRIPE_PRICE_PROFESSIONAL_ANNUAL,
-        },
-      };
-
-      const priceId = priceIds[tier as keyof typeof priceIds]?.[billingCycle];
+      const priceId = stripePriceId(tier as LaunchTier, billingCycle);
       if (!priceId) {
         setShowUpgradeModal(false);
         setCheckoutError('Price configuration not found. Please contact support.');
@@ -166,6 +167,12 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
           cancelUrl: `${window.location.origin}/settings`,
         }),
       });
+
+      // Already subscribed, though this page had not caught up yet.
+      if (response.status === 409) {
+        await redirectToBillingPortal(authToken);
+        return;
+      }
 
       if (!response.ok) {
         throw new Error('Failed to create checkout session');
@@ -336,14 +343,14 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
               Billing Management
             </CardTitle>
             <CardDescription>
-              {canManageBilling
+              {showManageBilling
                 ? 'Update payment methods, view invoices, and manage billing details'
                 : 'Subscribe to a paid plan to manage payment methods, invoices, and billing details'}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap items-start gap-3">
-              {canManageBilling ? (
+              {showManageBilling ? (
                 <>
                   {/* Own column so the portal error stacks under its button. */}
                   <div className="flex flex-col">

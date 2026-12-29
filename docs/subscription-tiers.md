@@ -61,6 +61,11 @@ Subscription state routes: `GET /api/subscription/current`, `GET /api/subscripti
 `POST /api/subscription/create-checkout-session`, `POST /api/subscription/cancel` and
 `POST /api/subscription/create-portal-session`.
 
+An organization that Stripe already bills gets a `409` from `create-checkout-session` (a
+subscription in any state other than `canceled`, `incomplete_expired`, `unpaid` or `paused`). It
+upgrades or downgrades in the Stripe billing portal, which updates the existing subscription.
+Plan switching for the four prices must be enabled in the portal settings in the Stripe dashboard.
+
 ## Configuration
 
 | Variable                      | Default | Effect                                                                 |
