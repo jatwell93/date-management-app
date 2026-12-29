@@ -9,6 +9,10 @@
 
 const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524]);
 
+// Caps bound worst-case sleep so a scheduled handler stays inside Workers limits.
+const MAX_ATTEMPTS = 5;
+const MAX_BASE_DELAY_MS = 1000;
+
 export interface TransientRetryOptions {
   attempts?: number;
   baseDelayMs?: number;
@@ -33,12 +37,12 @@ export function isTransientDbError(error: unknown): boolean {
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function withTransientDbRetry<T>(
+export async function withTransientDbReadRetry<T>(
   fn: () => Promise<T>,
   options: TransientRetryOptions = {},
 ): Promise<T> {
-  const attempts = Math.max(1, options.attempts ?? 3);
-  const baseDelayMs = options.baseDelayMs ?? 200;
+  const attempts = Math.min(MAX_ATTEMPTS, Math.max(1, options.attempts ?? 3));
+  const baseDelayMs = Math.min(MAX_BASE_DELAY_MS, Math.max(0, options.baseDelayMs ?? 200));
   const sleep = options.sleep ?? defaultSleep;
 
   for (let attempt = 1; ; attempt += 1) {
