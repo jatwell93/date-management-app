@@ -9,4 +9,4 @@ Built in `jatwell93/software-factory` (PR #95). The header of `adapters/gsd.js` 
 - **Tick:** the GSD `run-spec` skill records a plan in its SUMMARY, `ROADMAP.md`, STATE and REQUIREMENTS.
   It never marks a phase complete.
 
-Open: task 1.3, a live run on a real GSD project.
+Task 1.3 (live run): the owner confirmed on 2026-12-29 that the GSD work is complete.

@@ -53,7 +53,7 @@ Built in interactive sessions: every task moves or edits a `no_go` path. Tasks i
 - [x] 5.1 (owner) Choose a second repo, ideally not a monorepo and with a different gate. Run `init`, complete the owner steps `doctor` lists, and run one small change through the factory. Count every time you touch the keyboard and write the gaps into `handover.md`.
       Demo: one change merged in the second repo with the owner only planning, merging and doing the listed setup steps.
       Blocked by: 4.2, 3.1.
-- [ ] 5.2 Write the quickstart (install, `init`, first change) and move `docs/factory-guide.md` into the new repo.
+- [x] 5.2 Write the quickstart (install, `init`, first change) and move `docs/factory-guide.md` into the new repo.
       Demo: someone who has not seen this repo follows the quickstart to a first factory PR, using 5.1's gaps as the test.
       Blocked by: 5.1.
 
@@ -62,3 +62,5 @@ Built in interactive sessions: every task moves or edits a `no_go` path. Tasks i
 - [x] 6.1 Research PAUL and GSD: read each one's real task, status and archive format and write, for each, whether the adapter interface covers it and what it lacks. Draft what a bespoke adapter needs. Open one follow-up change per adapter. Build none here.
       Demo: `design.md` has a section per framework with a yes or no for each interface method, and the follow-up changes are open.
       Blocked by: 1.3.
+
+> 5.2: closed by the owner on 2026-12-29 without the newcomer demo. The factory runs in four projects.
