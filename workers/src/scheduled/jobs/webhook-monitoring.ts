@@ -23,6 +23,7 @@
 import * as Sentry from '@sentry/cloudflare';
 import { ALERT_THRESHOLDS } from '../../../../shared/types/subscription';
 import type { JobContext, ScheduledJob } from '../schedule';
+import { withTransientDbRetry } from '../../utils/db-retry';
 
 type AlertType = 'failure_rate' | 'daily_error_count' | 'replay_attack_suspected';
 
@@ -67,14 +68,16 @@ export const webhookMonitoringJob: ScheduledJob = {
     const hourAgoIso = new Date(asOf.getTime() - 60 * 60 * 1000).toISOString();
     const twoHoursAgoIso = new Date(asOf.getTime() - 2 * 60 * 60 * 1000).toISOString();
 
-    const [metricRows, replayRows] = await Promise.all([
-      sql`
+    const [metricRows, replayRows] = await withTransientDbRetry(
+      () =>
+        Promise.all([
+          sql`
         SELECT COALESCE(SUM(total_count), 0)::int AS total,
                COALESCE(SUM(failure_count), 0)::int AS failures
         FROM webhook_metrics
         WHERE date = date_trunc('day', ${asOfIso}::timestamp)
       `,
-      sql`
+          sql`
         SELECT COUNT(*) FILTER (
                  WHERE processed_at >= ${hourAgoIso}::timestamp
                    AND processed_at < ${asOfIso}::timestamp)::int AS current_hour,
@@ -85,7 +88,9 @@ export const webhookMonitoringJob: ScheduledJob = {
         WHERE processed_at >= ${twoHoursAgoIso}::timestamp
           AND processed_at < ${asOfIso}::timestamp
       `,
-    ]);
+        ]),
+      { label: 'webhook-monitoring' },
+    );
 
     const metrics = (metricRows as Array<{ total: number; failures: number }>)[0] ?? {
       total: 0,

@@ -366,6 +366,25 @@ describe('scheduled jobs (pglite)', () => {
   });
 
   describe('webhook-monitoring', () => {
+    it('retries a transient Neon 520 instead of failing the run', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await sql`
+        INSERT INTO webhook_metrics (event_type, date, total_count, failure_count)
+        VALUES ('t', date_trunc('day', ${AS_OF_ISO}::timestamp), 200, 1)`;
+      let failNext = true;
+      const flakySql = ((strings: TemplateStringsArray, ...values: unknown[]) => {
+        if (failNext) {
+          failNext = false;
+          return Promise.reject(new Error('Server error (HTTP status 520): error code: 520'));
+        }
+        return sql(strings, ...values);
+      }) as typeof sql;
+      const result = await webhookMonitoringJob.run({ env: ENV, sql: flakySql, asOf: AS_OF });
+      expect(failNext).toBe(false);
+      expect(result.summary.dailyErrorCount).toBe(1);
+      expect(result.summary.alerted).toEqual([]);
+    });
+
     it('stays quiet below every threshold', async () => {
       await sql`
         INSERT INTO webhook_metrics (event_type, date, total_count, failure_count)
