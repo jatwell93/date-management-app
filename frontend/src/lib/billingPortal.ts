@@ -18,5 +18,8 @@ export async function redirectToBillingPortal(authToken: string | null | undefin
     throw new Error('Unable to open the billing portal. Please try again.');
   }
   const { url } = await response.json();
+  if (typeof url !== 'string') {
+    throw new Error('Unable to open the billing portal. Please try again.');
+  }
   window.location.href = url;
 }

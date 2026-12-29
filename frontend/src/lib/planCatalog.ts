@@ -158,6 +158,19 @@ export function hasLiveSubscription(
   return subscription.status === 'active' || subscription.status === 'past_due';
 }
 
+/**
+ * Whether there is a billing account to open: a live paid plan, or a cancelled
+ * one, whose invoices are still there.
+ */
+export function canManageBilling(
+  subscription: { tierLevel: TierLevel; status: SubscriptionStatus } | null | undefined,
+): boolean {
+  if (hasLiveSubscription(subscription)) {
+    return true;
+  }
+  return subscription?.status === 'canceled' && subscription.tierLevel !== 'free';
+}
+
 /** The configured Stripe price for a self-serve tier; undefined for any other. */
 export function stripePriceId(tier: LaunchTier, cycle: BillingCycle): string | undefined {
   if (tier === 'starter') {

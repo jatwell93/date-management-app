@@ -9,6 +9,7 @@ import { Button } from '../components/ui/button';
 import { buildApiUrl } from '../lib/api.service';
 import { redirectToBillingPortal } from '../lib/billingPortal';
 import {
+  canManageBilling,
   hasLiveSubscription,
   stripePriceId,
   subscribedTier,
@@ -124,17 +125,9 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
     }
   };
 
-  // Only paid subscriptions with a reliable Stripe customer can open the billing
-  // portal. `active`, `past_due`, and `canceled` all retain one: past_due users
-  // need the portal to fix a failed payment, and canceled users can still view
-  // past invoices or re-subscribe. Free/trialing users have no Stripe customer
-  // yet, so we show a subscribe CTA instead of a button that would 402.
-  const canManageBilling =
-    !!subscription &&
-    subscription.tierLevel !== 'free' &&
-    (subscription.status === 'active' ||
-      subscription.status === 'past_due' ||
-      subscription.status === 'canceled');
+  // Free/trialing users have no Stripe customer yet, so they get a subscribe CTA
+  // instead of a portal button that would 402.
+  const showManageBilling = canManageBilling(subscription);
 
   const cancellationScheduled = subscription?.cancelAtPeriodEnd ?? false;
 
@@ -350,14 +343,14 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
               Billing Management
             </CardTitle>
             <CardDescription>
-              {canManageBilling
+              {showManageBilling
                 ? 'Update payment methods, view invoices, and manage billing details'
                 : 'Subscribe to a paid plan to manage payment methods, invoices, and billing details'}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap items-start gap-3">
-              {canManageBilling ? (
+              {showManageBilling ? (
                 <>
                   {/* Own column so the portal error stacks under its button. */}
                   <div className="flex flex-col">
