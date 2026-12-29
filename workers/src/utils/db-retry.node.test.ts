@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { neon, neonConfig } from '@neondatabase/serverless';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isTransientDbError, transientDbErrorReason, withTransientDbReadRetry } from './db-retry';
 
 const noSleep = async (): Promise<void> => {};
@@ -28,6 +29,43 @@ describe('isTransientDbError', () => {
     'fetch failed',
   ])('does not retry %s', (message) => {
     expect(isTransientDbError(new Error(message))).toBe(false);
+  });
+});
+
+// Classification depends on the driver's error wording, so these use errors the
+// real driver throws: a driver upgrade that changes it fails here.
+describe('errors thrown by the Neon driver', () => {
+  const originalFetch = neonConfig.fetchFunction;
+  afterEach(() => {
+    neonConfig.fetchFunction = originalFetch;
+  });
+
+  const driverError = async (fetchFunction: () => Promise<Response>): Promise<unknown> => {
+    neonConfig.fetchFunction = fetchFunction;
+    const sql = neon('postgresql://user:password@db.example.invalid/app');
+    return sql`SELECT 1`.then(
+      () => {
+        throw new Error('expected the query to reject');
+      },
+      (error: unknown) => error,
+    );
+  };
+
+  it.each([
+    { status: 520, body: 'error code: 520', reason: 'http_520' },
+    { status: 503, body: 'unavailable', reason: 'http_503' },
+    { status: 500, body: 'internal', reason: null },
+    { status: 400, body: '{"message":"relation does not exist"}', reason: null },
+  ])('classifies HTTP $status as $reason', async ({ status, body, reason }) => {
+    const error = await driverError(async () => new Response(body, { status }));
+    expect(transientDbErrorReason(error)).toBe(reason);
+  });
+
+  it('classifies a failed fetch as a connection failure', async () => {
+    const error = await driverError(async () => {
+      throw new TypeError('fetch failed');
+    });
+    expect(transientDbErrorReason(error)).toBe('connection');
   });
 });
 
