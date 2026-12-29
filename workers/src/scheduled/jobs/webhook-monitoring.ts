@@ -71,25 +71,25 @@ export const webhookMonitoringJob: ScheduledJob = {
     const [metricRows, replayRows] = await Promise.all([
       withTransientDbReadRetry(
         () => sql`
-        SELECT COALESCE(SUM(total_count), 0)::int AS total,
-               COALESCE(SUM(failure_count), 0)::int AS failures
-        FROM webhook_metrics
-        WHERE date = date_trunc('day', ${asOfIso}::timestamp)
-      `,
+          SELECT COALESCE(SUM(total_count), 0)::int AS total,
+                 COALESCE(SUM(failure_count), 0)::int AS failures
+          FROM webhook_metrics
+          WHERE date = date_trunc('day', ${asOfIso}::timestamp)
+        `,
         { label: 'webhook-monitoring:metrics' },
       ),
       withTransientDbReadRetry(
         () => sql`
-        SELECT COUNT(*) FILTER (
-                 WHERE processed_at >= ${hourAgoIso}::timestamp
-                   AND processed_at < ${asOfIso}::timestamp)::int AS current_hour,
-               COUNT(*) FILTER (
-                 WHERE processed_at >= ${twoHoursAgoIso}::timestamp
-                   AND processed_at < ${hourAgoIso}::timestamp)::int AS previous_hour
-        FROM processed_webhook_events
-        WHERE processed_at >= ${twoHoursAgoIso}::timestamp
-          AND processed_at < ${asOfIso}::timestamp
-      `,
+          SELECT COUNT(*) FILTER (
+                   WHERE processed_at >= ${hourAgoIso}::timestamp
+                     AND processed_at < ${asOfIso}::timestamp)::int AS current_hour,
+                 COUNT(*) FILTER (
+                   WHERE processed_at >= ${twoHoursAgoIso}::timestamp
+                     AND processed_at < ${hourAgoIso}::timestamp)::int AS previous_hour
+          FROM processed_webhook_events
+          WHERE processed_at >= ${twoHoursAgoIso}::timestamp
+            AND processed_at < ${asOfIso}::timestamp
+        `,
         { label: 'webhook-monitoring:replay' },
       ),
     ]);

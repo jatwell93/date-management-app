@@ -20,18 +20,38 @@ export interface TransientRetryOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function httpStatusOf(error: Error): number | undefined {
+  const typed = (error as { status?: unknown }).status;
+  if (typeof typed === 'number') {
+    return typed;
+  }
+  // NeonDbError (driver 1.x) carries no status field; the HTTP status only appears in the message.
+  const match = /HTTP status (\d{3})/.exec(error.message);
+  return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * Normalized reason a DB error is worth retrying (`http_520`, `connection`), or
+ * null when it is not transient.
+ */
+export function transientDbErrorReason(error: unknown): string | null {
+  if (!(error instanceof Error)) {
+    return null;
+  }
+  const status = httpStatusOf(error);
+  if (status !== undefined) {
+    return TRANSIENT_HTTP_STATUSES.has(status) ? `http_${status}` : null;
+  }
+  // The driver sets `sourceError` only when the fetch itself failed (no HTTP response).
+  const { sourceError } = error as { sourceError?: unknown };
+  if (sourceError instanceof Error || error.message.startsWith('Error connecting to database')) {
+    return 'connection';
+  }
+  return null;
 }
 
 export function isTransientDbError(error: unknown): boolean {
-  const message = errorMessage(error);
-  const status = /HTTP status (\d{3})/.exec(message);
-  if (status) {
-    return TRANSIENT_HTTP_STATUSES.has(Number(status[1]));
-  }
-  // Neon wraps fetch-level failures (connection reset, DNS) as "Error connecting to database".
-  return /Error connecting to database|fetch failed|network connection lost/i.test(message);
+  return transientDbErrorReason(error) !== null;
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -49,7 +69,8 @@ export async function withTransientDbReadRetry<T>(
     try {
       return await fn();
     } catch (error) {
-      if (attempt >= attempts || !isTransientDbError(error)) {
+      const reason = transientDbErrorReason(error);
+      if (attempt >= attempts || reason === null) {
         throw error;
       }
       const delayMs = baseDelayMs * 2 ** (attempt - 1);
@@ -60,7 +81,7 @@ export async function withTransientDbReadRetry<T>(
           attempt,
           maxAttempts: attempts,
           delayMs,
-          message: errorMessage(error),
+          reason,
         }),
       );
       await sleep(delayMs);
