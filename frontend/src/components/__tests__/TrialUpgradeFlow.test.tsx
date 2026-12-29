@@ -155,6 +155,24 @@ describe('TrialUpgradeFlow', () => {
     );
   });
 
+  it('opens the billing portal when checkout refuses an existing subscriber', async () => {
+    fetchMock
+      .mockResponseOnce(JSON.stringify(trialStatus))
+      .mockResponseOnce(JSON.stringify({ error: 'already subscribed' }), { status: 409 })
+      .mockResponseOnce(JSON.stringify({ error: 'portal down' }), { status: 502 });
+
+    render(<TrialUpgradeFlow token="test-token" />);
+
+    await clickTierUpgrade('professional');
+
+    expect(await screen.findByText(/Unable to open the billing portal/)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://api.test/subscription/create-portal-session',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
   it('announces a loading state instead of rendering a blank page', async () => {
     fetchMock.mockResponseOnce(JSON.stringify(trialStatus));
 

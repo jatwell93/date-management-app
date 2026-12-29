@@ -255,6 +255,57 @@ describe('SubscriptionSettingsPage', () => {
     await waitFor(() => expect(screen.getByTestId('current-tier')).toHaveTextContent(expected));
   });
 
+  const usageResponse = {
+    ok: true,
+    json: async () => ({
+      skus: { current: 0, limit: 5000 },
+      users: { current: 1, limit: 3 },
+      storage: { current: 0, limit: 10737418240 },
+    }),
+  };
+
+  it.each(['active', 'past_due'])(
+    'sends Change Plan to the billing portal for a %s subscriber',
+    async (status) => {
+      (global.fetch as jest.Mock)
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ tierLevel: 'starter', status }),
+        })
+        .mockResolvedValueOnce(usageResponse)
+        .mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+
+      render(<SubscriptionSettingsPage token="test-token" />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Change Plan' }));
+
+      expect(await screen.findByText(/Unable to open the billing portal/)).toBeInTheDocument();
+      expect(global.fetch).toHaveBeenLastCalledWith(
+        expect.stringContaining('/subscription/create-portal-session'),
+        expect.anything(),
+      );
+    },
+  );
+
+  it('falls back to the billing portal when checkout answers 409', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ tierLevel: 'free', status: 'active' }),
+      })
+      .mockResolvedValueOnce(usageResponse)
+      .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+
+    render(<SubscriptionSettingsPage token="test-token" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Select Starter Annual' }));
+
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(4));
+    expect(global.fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining('/subscription/create-portal-session'),
+      expect.anything(),
+    );
+  });
+
   it('does not start Checkout for Enterprise contact sales', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce({

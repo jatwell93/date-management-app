@@ -69,11 +69,11 @@ describe('create-checkout-session with no subscription row (real SQL)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         stripeCalls.push(String(input));
-        const body = String(input).endsWith('/customers')
-          ? { id: 'cus_new' }
-          : { id: 'cs_1', url: 'https://checkout.stripe.com/c/1' };
+        let body: unknown = { id: 'cs_1', url: 'https://checkout.stripe.com/c/1' };
+        if (init?.method === 'GET') body = { data: [], has_more: false };
+        else if (String(input).endsWith('/customers')) body = { id: 'cus_new' };
         return new Response(JSON.stringify(body), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },

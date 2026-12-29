@@ -7,6 +7,7 @@ import { UsageWarning } from '../components/UsageWarning';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { buildApiUrl } from '../lib/api.service';
+import { redirectToBillingPortal } from '../lib/billingPortal';
 import { subscribedTier } from '../lib/planCatalog';
 import type { TierLevel, SubscriptionData, UsageData } from '../types/subscription';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
@@ -101,8 +102,28 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
     };
   }, [loadSubscriptionData]);
 
-  const handleUpgrade = () => {
-    setShowUpgradeModal(true);
+  // An existing subscription changes plan (up or down) in the billing portal;
+  // checkout would start a second one, and the Worker refuses it.
+  const hasLiveSubscription =
+    !!subscription &&
+    subscription.tierLevel !== 'free' &&
+    (subscription.status === 'active' || subscription.status === 'past_due');
+
+  const handleUpgrade = async () => {
+    if (!hasLiveSubscription) {
+      setShowUpgradeModal(true);
+      return;
+    }
+
+    setCheckoutError(null);
+    try {
+      await redirectToBillingPortal(await getFreshApiToken('subscription-settings-change-plan'));
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: { feature: 'subscription-upgrade' },
+      });
+      setCheckoutError('Unable to open the billing portal. Please try again.');
+    }
   };
 
   // Only paid subscriptions with a reliable Stripe customer can open the billing
@@ -166,6 +187,12 @@ export function SubscriptionSettingsPage({ token }: SubscriptionSettingsPageProp
           cancelUrl: `${window.location.origin}/settings`,
         }),
       });
+
+      // Already subscribed, though this page had not caught up yet.
+      if (response.status === 409) {
+        await redirectToBillingPortal(authToken);
+        return;
+      }
 
       if (!response.ok) {
         throw new Error('Failed to create checkout session');

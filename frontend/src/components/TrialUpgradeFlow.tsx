@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { PlanComparison } from './PlanComparison';
+import { redirectToBillingPortal } from '../lib/billingPortal';
 import { buildApiUrl } from '../lib/api.service';
 import { useFreshApiToken } from '../hooks/useFreshApiToken';
 import type { BillingCycle, LaunchTier } from '../lib/planCatalog';
@@ -224,6 +225,12 @@ export function TrialUpgradeFlow({ token }: TrialUpgradeFlowProps) {
           cancelUrl: `${window.location.origin}/upgrade`,
         }),
       });
+
+      // Already subscribed (a past-due account is offered plans here).
+      if (response.status === 409) {
+        await redirectToBillingPortal(authToken);
+        return;
+      }
 
       if (!response.ok) {
         // A non-JSON error body (e.g. a gateway page) must not replace the message.

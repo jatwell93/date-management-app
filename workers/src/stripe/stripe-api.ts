@@ -224,6 +224,26 @@ export function createStripeCheckoutSession(
   });
 }
 
+/**
+ * The customer's Checkout sessions that can still be paid. One page is enough:
+ * every checkout expires the others, so they do not accumulate.
+ */
+export async function listOpenStripeCheckoutSessions(
+  env: Env,
+  customerId: string,
+): Promise<Array<{ id: string }>> {
+  const page = await stripeRequest<StripeListResponse<{ id: string }>>(
+    env,
+    `/checkout/sessions?customer=${encodeURIComponent(customerId)}&status=open&limit=100`,
+    { method: 'GET' },
+  );
+  return page.data;
+}
+
+export function expireStripeCheckoutSession(env: Env, sessionId: string): Promise<unknown> {
+  return stripeRequest(env, `/checkout/sessions/${encodeURIComponent(sessionId)}/expire`);
+}
+
 export interface StripeBillingPortalSession {
   url: string;
 }
@@ -279,12 +299,13 @@ interface StripeListResponse<T> {
  */
 export async function listStripeSubscriptions<T>(
   env: Env,
-  options: { startingAfter?: string } = {},
+  options: { startingAfter?: string; customerId?: string } = {},
 ): Promise<T[]> {
   const all: T[] = [];
   let startingAfter = options.startingAfter;
+  const customer = options.customerId ? `&customer=${encodeURIComponent(options.customerId)}` : '';
   for (;;) {
-    const query = `status=all&limit=100${startingAfter ? `&starting_after=${encodeURIComponent(startingAfter)}` : ''}`;
+    const query = `status=all&limit=100${customer}${startingAfter ? `&starting_after=${encodeURIComponent(startingAfter)}` : ''}`;
     const page = await stripeRequest<StripeListResponse<T>>(env, `/subscriptions?${query}`, {
       method: 'GET',
     });

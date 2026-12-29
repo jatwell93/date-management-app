@@ -132,8 +132,8 @@ export function tierDisplayName(tier: LaunchTier): string {
  * (the API reports `expired`). The Stripe ones are those in which the Worker's
  * `upsertSubscriptionFromStripe` lets a new subscription take over the row; a
  * trial row is claimable there because it has no Stripe id. `past_due` and
- * `incomplete` are left out on purpose: that subscription is still live, so a
- * second checkout would be charged and then ignored.
+ * `incomplete` are left out on purpose: that subscription is still live, so the
+ * Worker refuses a second checkout and the plan changes in the billing portal.
  */
 const RESUBSCRIBABLE_STATUSES = new Set<SubscriptionStatus>([
   'trialing',

@@ -15,6 +15,9 @@ import {
   createStripeBillingPortalSession,
   createStripeCheckoutSession,
   createStripeCustomer,
+  expireStripeCheckoutSession,
+  listOpenStripeCheckoutSessions,
+  listStripeSubscriptions,
 } from './stripe-api';
 
 /**
@@ -139,6 +142,35 @@ async function loadSubscription(
 }
 
 /**
+ * Statuses after which a Stripe subscription no longer bills on its own, so a new
+ * checkout may replace it. The same set `upsertSubscriptionFromStripe` lets a
+ * different subscription take over the row from.
+ */
+const REPLACEABLE_STATUSES = new Set(['canceled', 'incomplete_expired', 'unpaid', 'paused']);
+
+/**
+ * Whether the customer may pay for `sessionId` without ending up with a second
+ * subscription.
+ *
+ * Stripe is asked rather than `subscription_tiers`, which trails it by however
+ * long the webhook takes. Other open sessions are expired *before* the
+ * subscriptions are read: after that, an earlier checkout tab has either already
+ * produced a subscription the read will see, or can no longer be completed.
+ */
+async function claimSoleCheckout(
+  env: Env,
+  customerId: string,
+  sessionId: string,
+): Promise<boolean> {
+  const open = await listOpenStripeCheckoutSessions(env, customerId);
+  await Promise.all(
+    open.filter((s) => s.id !== sessionId).map((s) => expireStripeCheckoutSession(env, s.id)),
+  );
+  const subscriptions = await listStripeSubscriptions<{ status: string }>(env, { customerId });
+  return subscriptions.every((s) => REPLACEABLE_STATUSES.has(s.status));
+}
+
+/**
  * Turn a thrown error into the response Express would have produced.
  *
  * `StripePriceConfigurationError` maps to 500 rather than 400 on purpose: an
@@ -201,6 +233,10 @@ function billingErrorResponse(error: unknown, env: Env, context: string): Respon
  * row is created first (the bootstrap trial), so there is always somewhere to record the
  * customer and the organization can still check out. This replaces an earlier
  * refusal (404) that stopped exactly the customer trying to pay.
+ *
+ * A customer who already holds a live subscription is refused with 409 (issue
+ * #877): plan changes go through the billing portal, which updates that
+ * subscription instead of adding one.
  */
 export async function handleCreateCheckoutSession(
   request: Request,
@@ -293,6 +329,14 @@ export async function handleCreateCheckoutSession(
         `${body.priceId as string}|${body.successUrl as string}|${body.cancelUrl as string}`,
       )}:${Math.floor(Date.now() / 60000)}`,
     );
+
+    if (!(await claimSoleCheckout(env, customerId, session.id))) {
+      return errorResponse(
+        'This organization already has a subscription. Change plan in the billing portal.',
+        409,
+        env,
+      );
+    }
 
     return jsonResponse({ sessionId: session.id, url: session.url }, 200, env);
   } catch (error) {

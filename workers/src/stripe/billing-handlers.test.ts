@@ -47,12 +47,24 @@ const post = (body: unknown) =>
   });
 
 /** Capture the outgoing Stripe requests and reply with canned JSON. */
-function stubStripe(responses: Array<{ status?: number; json: unknown }>) {
+function stubStripe(
+  responses: Array<{ status?: number; json: unknown }>,
+  held: { subscriptions?: string[]; openSessions?: string[] } = {},
+) {
   const calls: Array<{ url: string; body: URLSearchParams; headers: Headers }> = [];
   let i = 0;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const spec = responses[Math.min(i, responses.length - 1)];
-    i += 1;
+    // The list reads checkout makes are answered from `held`, outside the queue.
+    let spec: { status?: number; json: unknown };
+    if (init?.method === 'GET') {
+      const data = String(input).includes('/subscriptions?')
+        ? (held.subscriptions ?? []).map((status, n) => ({ id: `sub_${n}`, status }))
+        : (held.openSessions ?? []).map((id) => ({ id }));
+      spec = { json: { data, has_more: false } };
+    } else {
+      spec = responses[Math.min(i, responses.length - 1)];
+      i += 1;
+    }
     calls.push({
       url: String(input),
       body: new URLSearchParams(String(init?.body ?? '')),
@@ -103,6 +115,56 @@ describe('handleCreateCheckoutSession', () => {
     // Express's session-level metadata is preserved too.
     expect(body.get('metadata[organizationId]')).toBe(ORG);
     expect(calls[0].url).toBe('https://api.stripe.com/v1/checkout/sessions');
+  });
+
+  describe('a customer Stripe already bills', () => {
+    const subscriber = () =>
+      makeDb({
+        'FROM subscription_tiers': [
+          { id: 7, stripe_customer_id: 'cus_1', stripe_subscription_id: null },
+        ],
+      });
+    const session = [{ json: { id: 'cs_new', url: 'https://checkout.stripe.com/c/new' } }];
+    const checkout = () =>
+      handleCreateCheckoutSession(post(validBody), subscriber(), baseEnv(), ORG);
+
+    it.each(['active', 'past_due', 'trialing', 'incomplete'])(
+      'refuses with 409 and no checkout url when a subscription is %s',
+      async (status) => {
+        // The row has no subscription id: the webhook has not landed yet, so
+        // only Stripe knows about it.
+        const calls = stubStripe(session, { subscriptions: ['canceled', status] });
+
+        const response = await checkout();
+
+        expect(response.status).toBe(409);
+        expect(await response.text()).not.toContain('checkout.stripe.com');
+        const read = calls.find((c) => c.url.includes('/subscriptions?'));
+        expect(read?.url).toContain('customer=cus_1');
+      },
+    );
+
+    it.each(['canceled', 'incomplete_expired', 'unpaid', 'paused'])(
+      'lets a lapsed (%s) customer check out again',
+      async (status) => {
+        stubStripe(session, { subscriptions: [status] });
+
+        expect((await checkout()).status).toBe(200);
+      },
+    );
+
+    it('expires other open checkouts, but not the new one, before reading subscriptions', async () => {
+      const calls = stubStripe(session, { openSessions: ['cs_old', 'cs_new'] });
+
+      await checkout();
+
+      const urls = calls.map((c) => c.url.replace('https://api.stripe.com/v1', ''));
+      const expired = urls.filter((u) => u.endsWith('/expire'));
+      expect(expired).toEqual(['/checkout/sessions/cs_old/expire']);
+      expect(urls.indexOf(expired[0])).toBeLessThan(
+        urls.findIndex((u) => u.startsWith('/subscriptions?')),
+      );
+    });
   });
 
   it('sends an idempotency key and the pinned API version', async () => {
