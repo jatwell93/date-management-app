@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",
-    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/bcryptjs": "^3.0.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
@@ -51,9 +51,9 @@
     "cross-env": "^10.1.0",
     "esbuild": "^0.28.2",
     "prettier": "3.10.3",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "miniflare": {
